@@ -34,7 +34,7 @@ function abd_get_model(bool $force = false, bool $allowStale = false): ?array
         $maxAge = !empty($c['model']['running']) ? 60 : 3600;
         $fresh = ($c['sig'] ?? '') === abd_signature() && time() - (int) ($c['model']['generated'] ?? 0) < $maxAge;
         if ($fresh) return $c['model'];
-        if ($allowStale) { abd_refresh_in_background(); return $c['model']; }
+        if ($allowStale) { abd_refresh_in_background(); $GLOBALS['abd_stale'] = true; return $c['model']; }
     } elseif ($allowStale && !$force) {
         abd_refresh_in_background();
         return null;

@@ -22,6 +22,9 @@ try {
     exit;
 }
 header('Cache-Control: no-store');
+// Out-of-date cache returned while a rebuild runs: abd.js asks again shortly
+// instead of showing yesterday's set until the next 10-minute refresh.
+if (!empty($GLOBALS['abd_stale'])) header('X-ABD-Stale: 1');
 if ($view === 'json') {
     header('Content-Type: application/json; charset=utf-8');
     echo json_encode($m, JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT | JSON_INVALID_UTF8_SUBSTITUTE);

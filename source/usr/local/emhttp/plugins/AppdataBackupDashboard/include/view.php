@@ -61,6 +61,7 @@ function abd_render_page(array $m): string
         . abd_calendar_panel($m)
         . '<div class="abd-row">' . abd_sets_panel($m) . abd_bars_panel($m) . '</div>'
         . abd_containers_panel($m)
+        . abd_updates_panel($m)
         . '<div class="abd-row">' . abd_coverage_panel($m) . abd_config_panel($m) . '</div>'
         . '<div class="abd-foot">Read-only view of Appdata Backup\'s config.json, status.json, cron file, the backup.log in each set, the destination folder and Docker. '
         . 'Nothing is changed. Folder sizes come from a background scan'
@@ -109,6 +110,19 @@ function abd_kpis(array $m): string
     if ($l) {
         $d = $l['prev_size'] !== null ? abd_delta($l['size'] - $l['prev_size']) . ' vs ' . date('j M', (int) $l['prev_ts']) : 'first set';
         $out .= abd_card('Last set size', abd_h(abd_bytes($l['size'])), abd_h(abd_n($l['files'], 'file')) . '<br>' . abd_h($d), '', '#abd-sec-largest');
+    }
+    // Container updates in the last run
+    $ur = $m['updates']['latest_run'] ?? null;
+    if ($ur) {
+        $nu = count($ur['updated']);
+        if ($ur['checked'] === 0 && !$ur['planned']) {
+            $out .= abd_card('Updates', abd_h('Off'), 'auto-update is off<br>for every container', '', '#abd-sec-updates');
+        } else {
+            $val = $ur['missed'] ? $nu . ' / ' . count($ur['planned']) : (string) $nu;
+            $sub = $nu ? abd_h(abd_list_names($ur['updated'], 2)) : 'none available';
+            $sub .= '<br>' . abd_h($ur['checked'] . ' checked in the ' . date('j M', $ur['ts']) . ' run');
+            $out .= abd_card('Updates', '<span class="' . ($ur['missed'] ? 'abd-v-warn' : '') . '">' . abd_h($val) . '</span>', $sub, $ur['missed'] ? 'warn' : '', '#abd-sec-updates');
+        }
     }
     // Sets kept
     $dest = $m['dest'];
@@ -252,25 +266,39 @@ function abd_containers_panel(array $m): string
         if ($r['start_ok'] === false) $notes[] = 'restart failed';
         $notes = array_filter($notes, fn($n) => !str_starts_with($n, '0 '));
         $down = $r['downtime'];
-        return '<tr><td>' . abd_h($r['name']) . '</td><td class="abd-num">' . abd_h($r['appdata'] !== null ? abd_bytes($r['appdata']) . ($r['shared'] ? '*' : '') : '—') . '</td>'
-            . '<td class="abd-num">' . abd_h(abd_bytes($r['archive'])) . '</td><td class="abd-num">' . abd_h(abd_dur($r['secs'])) . '</td>'
-            . '<td class="abd-num' . ($down !== null && $down >= 300 ? ' abd-v-warn' : '') . '">' . abd_h(abd_dur($down)) . '</td>'
-            . '<td class="abd-num">' . abd_h($r['prev'] !== null ? abd_delta($r['archive'] - $r['prev']) : 'new') . '</td>'
-            . '<td>' . abd_h(implode(' · ', $notes)) . '</td></tr>';
+        $change = $r['prev'] !== null ? $r['archive'] - $r['prev'] : null;
+        // data-v carries the raw value the column sorts on (abd.js); empty sorts last.
+        $v = fn($x) => ' data-v="' . abd_h($x === null ? '' : (string) $x) . '"';
+        $notesTxt = implode(' · ', $notes);
+        return '<tr><td' . $v(strtolower($r['name'])) . '>' . abd_h($r['name']) . '</td><td class="abd-num"' . $v($r['appdata']) . '>' . abd_h($r['appdata'] !== null ? abd_bytes($r['appdata']) . ($r['shared'] ? '*' : '') : '—') . '</td>'
+            . '<td class="abd-num"' . $v($r['archive']) . '>' . abd_h(abd_bytes($r['archive'])) . '</td><td class="abd-num"' . $v($r['secs']) . '>' . abd_h(abd_dur($r['secs'])) . '</td>'
+            . '<td class="abd-num' . ($down !== null && $down >= 300 ? ' abd-v-warn' : '') . '"' . $v($down) . '>' . abd_h(abd_dur($down)) . '</td>'
+            . '<td class="abd-num"' . $v($change) . '>' . abd_h($change !== null ? abd_delta($change) : 'new') . '</td>'
+            . '<td' . $v($notesTxt === '' ? null : strtolower($notesTxt)) . '>' . abd_h($notesTxt) . '</td></tr>';
     };
-    $head = '<thead><tr><th scope="col">Container</th><th scope="col" class="abd-num">Appdata</th><th scope="col" class="abd-num">Archive</th><th scope="col" class="abd-num">Backup time</th>'
-          . '<th scope="col" class="abd-num">Downtime</th><th scope="col" class="abd-num">' . ($prevDate ? 'vs ' . abd_h(date('j M', (int) $prevDate)) : 'Change') . '</th><th scope="col">Notes</th></tr></thead>';
+    // Every heading sorts (abd.js): first click largest / A-Z first, second click reverses.
+    $cols = [['Container', 'text', ''], ['Appdata', 'num', ''], ['Archive', 'num', ''], ['Backup time', 'num', ''], ['Downtime', 'num', ''],
+             [$prevDate ? 'vs ' . date('j M', (int) $prevDate) : 'Change', 'num', $prevDate ? 'Change in archive size since the ' . date('j M H:i', (int) $prevDate) . ' set' : ''],
+             ['Notes', 'text', '']];
+    $head = '<thead><tr>';
+    foreach ($cols as $i => [$label, $type, $tip]) {
+        $isDefault = $i === 2;   // rows arrive largest archive first
+        $head .= '<th scope="col"' . ($type === 'num' ? ' class="abd-num"' : '') . ' data-sort="' . $type . '"' . ($isDefault ? ' aria-sort="descending"' : '')
+               . ($tip !== '' ? ' title="' . abd_h($tip) . '"' : '') . '><button type="button" class="abd-sortbtn">' . abd_h($label)
+               . '<span class="abd-sortind" aria-hidden="true">' . ($isDefault ? '▼' : '') . '</span></button></th>';
+    }
+    $head .= '</tr></thead>';
     $top = array_slice($rows, 0, 15);
     $rest = array_slice($rows, 15);
-    $body = '<div class="abd-scroll"><table class="abd-t abd-wide">' . $head . '<tbody>' . implode('', array_map($tr, $top));
+    $body = '<div class="abd-scroll"><table class="abd-t abd-wide abd-sortable" data-abd-sort="main">' . $head . '<tbody>' . implode('', array_map($tr, $top));
     if ($l['flash']) {
-        $body .= '<tr><td>Flash drive (zip)</td><td class="abd-num">—</td><td class="abd-num">' . abd_h(abd_bytes($l['flash_size'])) . '</td><td class="abd-num">'
+        $body .= '<tr class="abd-pin"><td>Flash drive (zip)</td><td class="abd-num">—</td><td class="abd-num">' . abd_h(abd_bytes($l['flash_size'])) . '</td><td class="abd-num">'
             . abd_h(abd_dur(abd_step_secs($l, 'flash'))) . '</td><td class="abd-num">—</td><td class="abd-num"></td><td>'
             . abd_h($m['config']['flash_copy'] ? 'Also copied to ' . $m['config']['flash_copy'] : '') . '</td></tr>';
     }
     $body .= '</tbody></table></div>';
     if ($rest) {
-        $body .= '<details class="abd-more"><summary>Show the other ' . count($rest) . ' archives</summary><div class="abd-scroll"><table class="abd-t abd-wide">'
+        $body .= '<details class="abd-more"><summary>Show the other ' . count($rest) . ' archives</summary><div class="abd-scroll"><table class="abd-t abd-wide abd-sortable" data-abd-sort="rest">'
                . $head . '<tbody>' . implode('', array_map($tr, $rest)) . '</tbody></table></div></details>';
     }
     $shared = array_filter($rows, fn($r) => $r['shared']);
@@ -283,8 +311,57 @@ function abd_containers_panel(array $m): string
         $foot[] = 'Container downtime added up to ' . abd_dur($l['downtime_total']) . ', and ' . $top1[0]['name'] . ' was '
                 . round(($top1[0]['downtime'] ?? 0) / $l['downtime_total'] * 100) . '% of it.';
     }
-    $title = 'Largest containers · ' . ($l['state'] === 'running' ? 'running now' : 'last run');
+    $title = 'Largest containers · ' . ($l['state'] === 'running' ? 'running now' : date('j M', (int) ($l['start'] ?? $l['ts'])) . ' run');
     return abd_section(abd_h($title), $body . '<div class="abd-note abd-pad-x">' . abd_h(implode(' ', $foot)) . '</div>', '', 'abd-sec-largest');
+}
+
+function abd_updates_panel(array $m): string
+{
+    $u = $m['updates'] ?? null;
+    if (!$u || !$u['runs']) return '';
+    $ur = $u['latest_run'];
+    $body = '';
+    if ($ur) {
+        $set = $ur['name'];
+        if ($u['latest']) {
+            $rows = '';
+            foreach ($u['latest'] as $r) {
+                if (!$r['updated']) { $res = $ur['done'] ? ['Not confirmed', 'abd-v-warn'] : ['Waiting', '']; }
+                elseif ($r['start_ok'] === false) { $res = ['Updated, restart failed', 'abd-v-crit']; }
+                else { $res = ['Updated', 'abd-v-ok']; }
+                $rows .= '<tr><td>' . abd_h($r['name']) . '</td><td class="abd-mono">' . abd_h($r['image'] ?? '—') . '</td>'
+                       . '<td class="abd-num">' . abd_h($r['at'] ? date('H:i', (int) $r['at']) : '—') . '</td>'
+                       . '<td class="abd-num">' . abd_h(abd_dur($r['downtime'])) . '</td>'
+                       . '<td class="' . $res[1] . '">' . abd_h($res[0]) . '</td></tr>';
+            }
+            $body .= '<div class="abd-scroll"><table class="abd-t abd-wide"><thead><tr><th scope="col">Container</th><th scope="col">Image</th>'
+                   . '<th scope="col" class="abd-num">Installed</th><th scope="col" class="abd-num">Downtime</th><th scope="col">Result</th></tr></thead><tbody>'
+                   . $rows . '</tbody></table></div>';
+            $body .= '<div class="abd-note abd-pad-x">Each update is installed straight after that container\'s own backup, so ' . abd_h($set)
+                   . ' holds its appdata from just before the update. Restore from that set to roll a container back, together with its previous image tag.</div>';
+        } else {
+            $body .= '<div class="abd-pad">' . abd_h($ur['checked'] ? 'No updates were available for the ' . $ur['checked'] . ' containers with auto-update on.'
+                   : 'Auto-update is off for every container, so Appdata Backup installs no updates.') . '</div>';
+        }
+    }
+    // Recent runs
+    $runs = array_values(array_filter($u['runs'], fn($r) => $r['planned'] || $r['updated']));
+    if ($runs) {
+        $rows = '';
+        foreach (array_slice($runs, 0, 14) as $r) {
+            $miss = $r['missed'] ? ' · not confirmed: ' . implode(', ', $r['missed']) : '';
+            $rows .= '<tr><td>' . abd_h(date('D j M', $r['ts'])) . '</td><td class="abd-num">' . count($r['updated']) . '</td><td>' . abd_h(implode(', ', $r['updated']) . $miss) . '</td></tr>';
+        }
+        $body .= '<h3 class="abd-sub abd-pad-x">Recent runs</h3><div class="abd-scroll"><table class="abd-t abd-wide"><thead><tr><th scope="col">Run</th>'
+               . '<th scope="col" class="abd-num">Updated</th><th scope="col">Containers</th></tr></thead><tbody>' . $rows . '</tbody></table></div>';
+        $often = array_filter($u['freq'], fn($n) => $n > 1);
+        if ($often) {
+            $body .= '<div class="abd-note abd-pad-x">' . abd_h('Updated most often in the last ' . abd_n(count($u['runs']), 'logged run') . ': '
+                   . abd_list_names(array_map(fn($k, $v) => $k . ' ' . $v . '×', array_keys($often), $often), 8) . '.') . '</div>';
+        }
+    }
+    $title = 'Container updates' . ($ur ? ' · ' . date('j M', $ur['ts']) . ' run' : '');
+    return abd_section(abd_h($title), $body, '', 'abd-sec-updates');
 }
 
 function abd_step_secs(array $l, string $needle): ?int

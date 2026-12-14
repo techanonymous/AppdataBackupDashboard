@@ -13,6 +13,24 @@
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="&icon;" min="7.0.0">
 
 <CHANGES>
+###2026.12.15###
+**Added**
+- **Container updates.** A new Updates card and a Container updates
+  section list the containers Appdata Backup updated after the last run,
+  with image, install time, downtime and result, plus recent runs and the
+  containers updated most often. The set from that night holds each
+  container's appdata from just before its update, so it is the roll-back
+  point. A warning appears if a scheduled update is never confirmed.
+- **Sortable Largest containers table.** Click any heading to sort by it,
+  click again to reverse. Both parts of the table sort as one list and the
+  flash zip stays at the bottom.
+
+**Fixed**
+- **Out-of-date comparison after a new set.** After a backup the page could
+  keep showing the previous night's data, comparing against the wrong set,
+  for up to 10 minutes. It now fetches again as soon as the rebuild is done.
+  The table heading names the run (e.g. "15 Dec run").
+
 ###2026.12.14.6###
 **Changed**
 - **Coverage card** now scrolls to the Coverage section like the other

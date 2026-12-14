@@ -195,6 +195,15 @@ function abd_issues(array $m, array $sets, int $now): array
         }
     }
 
+    // ---- container updates that were planned but never confirmed
+    $ur = $m['updates']['latest_run'] ?? null;
+    if ($ur && $ur['missed']) {
+        $n = count($ur['missed']);
+        $out[] = abd_issue('warning', 'update-missed', $n === 1 ? 'Update for ' . $ur['missed'][0] . ' was not confirmed' : $n . ' container updates were not confirmed',
+            abd_list_names($ur['missed']) . ' had an update scheduled after its backup, but the log never says it was installed. '
+            . 'Check the backup log and the Docker tab for that container.');
+    }
+
     $rank = ['critical' => 0, 'warning' => 1, 'info' => 2];
     usort($out, fn($a, $b) => $rank[$a['sev']] <=> $rank[$b['sev']]);
     return $out;

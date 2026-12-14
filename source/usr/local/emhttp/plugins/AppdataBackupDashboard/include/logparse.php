@@ -36,7 +36,7 @@ function abd_parse_log(string $text, int $limit = 200): array
         'source' => null, 'target' => null, 'method' => null,
         'selected' => [], 'containers' => [], 'steps' => [],
         'warnings' => [], 'errors' => [], 'benign' => 0,
-        'updates_planned' => [], 'updated' => [],
+        'updates_planned' => [], 'updated' => [], 'updates_checked' => [],
         'flash' => false, 'flash_copy' => null, 'checksums' => null,
         'retention' => null, 'deleted' => 0, 'vm_meta_warning' => false,
         'groups' => [],
@@ -81,6 +81,9 @@ function abd_parse_log(string $text, int $limit = 200): array
                 $r['method'] = $x[1];
             } elseif (preg_match("/^Auto-Update for '(.+)' is enabled and update is available/", $msg, $x)) {
                 $r['updates_planned'][] = $x[1];
+                $r['updates_checked'][] = $x[1];
+            } elseif (preg_match("/^Auto-Update for '(.+)' is enabled but no update is available/", $msg, $x)) {
+                $r['updates_checked'][] = $x[1];
             } elseif (str_starts_with($msg, 'Flash backup created')) {
                 $r['flash'] = true;
             } elseif (preg_match("/^Copying the flash backup to '(.+)'/", $msg, $x)) {
@@ -99,7 +102,7 @@ function abd_parse_log(string $text, int $limit = 200): array
         $c = &$r['containers'][$name];
         $c ??= ['name' => $name, 'group' => null, 'stop' => null, 'start' => null, 'start_ok' => null,
                 'archive' => null, 'secs' => null, 'paths' => [], 'external' => [], 'novolume' => false,
-                'stoponly' => false, 'updated' => false, 'verify' => null, 'issues' => 0];
+                'stoponly' => false, 'updated' => false, 'updated_at' => null, 'verify' => null, 'issues' => 0];
         if ($sub !== null) $c['group'] = $ctx;
         if ($sev !== 'info' && !abd_benign_warning($msg)) $c['issues']++;
 
@@ -121,6 +124,7 @@ function abd_parse_log(string $text, int $limit = 200): array
             $c['external'] = array_map('trim', explode(', ', $x[1]));
         } elseif (preg_match("/^'(.+)' updated\.?$/", $msg, $x)) {
             $c['updated'] = true;
+            $c['updated_at'] = $ts;
             $r['updated'][] = $name;
         } elseif (str_contains($msg, 'Skipping verification')) {
             $c['verify'] = 'skipped';
