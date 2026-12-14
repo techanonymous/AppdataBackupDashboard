@@ -1,0 +1,244 @@
+<?php
+/* Rules that turn the model into issues and recommendations.
+   Each issue: ['sev' => critical|warning|info, 'key' => stable id, 'title', 'body']. */
+
+declare(strict_types=1);
+
+require_once __DIR__ . '/lib.php';
+
+function abd_issue(string $sev, string $key, string $title, string $body): array
+{
+    return ['sev' => $sev, 'key' => $key, 'title' => $title, 'body' => $body];
+}
+
+function abd_list_names(array $names, int $max = 6): string
+{
+    $names = array_values($names);
+    if (count($names) <= $max) return implode(', ', $names);
+    return implode(', ', array_slice($names, 0, $max)) . ' and ' . (count($names) - $max) . ' more';
+}
+
+function abd_issues(array $m, array $sets, int $now): array
+{
+    $out = [];
+    $sched = $m['schedule'];
+    $latest = $m['latest'];
+    $rw = $m['runway'];
+    $dest = $m['dest'];
+    $cov = $m['coverage'];
+    $ver = $m['verification'];
+    $cfg = $m['config'];
+
+    // ---- destination missing / no sets
+    if (!$dest['exists']) {
+        $out[] = abd_issue('critical', 'dest-missing', 'Backup destination not found',
+            'The destination ' . ($dest['path'] ?: '(not set)') . ' does not exist or is not mounted, so no backups can be written.');
+    } elseif (!$sets) {
+        $out[] = abd_issue('critical', 'no-sets', 'No backup sets found',
+            'There are no ab_ folders in ' . $dest['path'] . '. Run a backup from Appdata Backup to create the first one.');
+    }
+
+    // ---- latest run outcome
+    if ($latest) {
+        if ($latest['state'] === 'failed') {
+            $first = $latest['errors'][0]['msg'] ?? 'The run was marked as failed.';
+            $out[] = abd_issue('critical', 'last-failed', 'Last backup failed',
+                $latest['name'] . ' finished with ' . abd_n(count($latest['errors']), 'error') . '. First: ' . $first);
+        } elseif ($latest['state'] === 'incomplete') {
+            $out[] = abd_issue('critical', 'last-incomplete', 'Last backup did not finish',
+                $latest['name'] . ' has no "DONE" line in its log and no backup is running. It may have been interrupted, for example by a reboot.');
+        } elseif ($latest['state'] === 'running') {
+            $out[] = abd_issue('info', 'running', 'A backup is running now',
+                'Started ' . abd_date((int) $latest['start']) . '. Containers are being stopped and started one by one. Figures update when it finishes.');
+        }
+        foreach ($latest['rows'] as $r) {
+            if ($r['start_ok'] === false) {
+                $out[] = abd_issue('critical', 'start-failed-' . $r['name'], $r['name'] . ' did not restart',
+                    'The log shows the restart of ' . $r['name'] . ' after its backup did not report "done". Check it is running.');
+            }
+        }
+    }
+
+    // ---- stale: nothing recent
+    $lastGood = $m['last_good'];
+    if ($sets) {
+        $limit = $sched['interval'] ? $sched['interval'] + 7200 : 7 * 86400;
+        if ($sched['interval'] && $sched['interval'] <= 86400) $limit = max($limit, 26 * 3600);
+        $age = $lastGood ? $now - (int) ($lastGood['end'] ?? $lastGood['ts']) : null;
+        if ($age === null || $age > $limit) {
+            $out[] = abd_issue('critical', 'stale', 'No successful backup in ' . ($age === null ? 'any kept set' : abd_dur($age)),
+                ($lastGood ? 'The newest good set is ' . $lastGood['name'] . '. ' : '')
+                . ($sched['enabled'] ? 'The schedule (' . $sched['desc'] . ') should have produced a newer one.' : 'Scheduled backups are off.'));
+        }
+    }
+    if (!$sched['enabled']) {
+        $out[] = abd_issue('warning', 'no-schedule', 'Scheduled backups are off',
+            'Appdata Backup has no schedule, so backups only happen when started by hand. Set a frequency in its settings.');
+    }
+
+    // ---- retention runway
+    if (!empty($rw['known'])) {
+        if ($rw['fits'] === false) {
+            $sev = ($rw['days_left'] !== null && $rw['days_left'] < 30) ? 'critical' : 'warning';
+            $out[] = abd_issue($sev, 'retention-fit', 'Backup share will fill in about ' . abd_days_text($rw['days_left']),
+                sprintf('%s has %s free. Each set is %s and retention keeps %s, which needs about %s. %s',
+                    $dest['disk']['mount'] ?? $dest['path'], abd_bytes($rw['free']), abd_bytes($rw['set_size']),
+                    $rw['target'] . ' sets', abd_bytes($rw['needed']),
+                    'Lower retention, exclude large re-downloadable folders, or move the destination.'));
+        }
+    }
+    if (!empty($dest['disk'])) {
+        $usedPct = $dest['disk']['used'] / $dest['disk']['total'] * 100;
+        if ($usedPct >= 90 && ($rw['fits'] ?? true) !== false) {
+            $out[] = abd_issue('warning', 'dest-full', sprintf('Destination is %.1f%% full', $usedPct),
+                abd_bytes($dest['disk']['free']) . ' free on ' . $dest['disk']['mount'] . '. Retention currently fits, but other data on the share could still fill it.');
+        }
+    }
+
+    // ---- gaps between kept sets
+    $ok = array_values(array_filter($sets, fn($s) => in_array($s['state'], ['ok', 'failed', 'incomplete'], true)));
+    if (count($ok) >= 2 && $sched['interval']) {
+        $worst = null;
+        for ($i = 0; $i < count($ok) - 1; $i++) {
+            $gap = $ok[$i]['ts'] - $ok[$i + 1]['ts'];
+            if ($gap > $sched['interval'] * 1.5 + 21600 && ($worst === null || $gap > $worst[0])) $worst = [$gap, $ok[$i + 1], $ok[$i]];
+        }
+        if ($worst) {
+            $out[] = abd_issue('warning', 'gap', 'Gap of ' . abd_days_text($worst[0] / 86400) . ' between backups',
+                'No set was kept between ' . abd_date($worst[1]['ts'], false) . ' and ' . abd_date($worst[2]['ts'], false)
+                . ' although the schedule is ' . strtolower($sched['desc']) . '. Check the server was up and the schedule was set at the time.');
+        }
+    }
+
+    // ---- warnings and errors from the newest log
+    if ($latest && $latest['state'] !== 'failed') {
+        $other = array_values(array_filter($latest['warnings'], fn($w) => !str_contains($w['msg'], 'VM manager is disabled')));
+        if ($other) {
+            $lines = array_map(fn($w) => $w['who'] . ': ' . $w['msg'], array_slice($other, 0, 3));
+            $out[] = abd_issue('warning', 'log-warnings', abd_n(count($other), 'warning') . ' in the last run',
+                implode(' · ', $lines) . (count($other) > 3 ? ' · and ' . (count($other) - 3) . ' more in the log.' : ''));
+        }
+    }
+
+    // ---- verification
+    if ($cfg['containers'] > 0 && $ver['verify_on'] === 0) {
+        $out[] = abd_issue('warning', 'verify-off', 'Archive verification is off',
+            'verifyBackup is "no" for all ' . $cfg['containers'] . ' containers, so no archive has been test-read after writing. Turn it on at least for databases and Home Assistant.');
+    }
+    if ($ver['log']['failed'] > 0) {
+        $out[] = abd_issue('critical', 'verify-failed', abd_n($ver['log']['failed'], 'archive') . ' failed verification',
+            'Appdata Backup reported a verification failure in the last run. Check the log for the containers involved.');
+    }
+    if (!empty($ver['check']) && ($ver['check']['state'] ?? '') === 'done' && (int) ($ver['check']['bad'] ?? 0) > 0) {
+        $out[] = abd_issue('critical', 'checksum-bad', abd_n((int) $ver['check']['bad'], 'file') . ' failed the checksum check',
+            'Files in ' . ($ver['check']['set'] ?? 'the newest set') . ' no longer match checksums.sha256: ' . abd_list_names($ver['check']['bad_files'] ?? [], 5) . '.');
+    }
+    if ($latest && $latest['state'] === 'ok' && $latest['checksum_lines'] === null && $latest['has_log'] && $latest['checksums_logged'] !== null) {
+        $out[] = abd_issue('warning', 'checksums-missing', 'Checksums file missing',
+            'The log says checksums were written but ' . $latest['name'] . ' has no checksums.sha256.');
+    }
+
+    // ---- coverage
+    if ($cov['cat']['missing']) {
+        $out[] = abd_issue('warning', 'not-backed-up', abd_n(count($cov['cat']['missing']), 'container') . ' not in the last backup',
+            abd_list_names($cov['cat']['missing']) . (count($cov['cat']['missing']) === 1 ? ' exists' : ' exist') . ' but have no archive in the newest set and are not set to skip. New containers are picked up on the next run; otherwise check their settings.');
+    }
+    if ($cov['unbacked']) {
+        $sz = array_sum(array_map(fn($f) => $f['size'] ?? 0, $cov['unbacked']));
+        $out[] = abd_issue('warning', 'unbacked-folders', 'Appdata folders not in any backup',
+            abd_list_names(array_map(fn($f) => $f['name'], $cov['unbacked']))
+            . ($sz > 0 ? ' (' . abd_bytes($sz) . ')' : '')
+            . ' are in appdata but no container mounts them, so Appdata Backup never archives them. Add them under "Include extra files" or delete them if unused.');
+    }
+    foreach ($cov['stoponly_data'] as $f) {
+        $out[] = abd_issue('info', 'stoponly-' . $f['path'], abd_list_names($f['containers'], 2) . ' data is not backed up',
+            abd_list_names($f['containers']) . ' ' . (count($f['containers']) > 1 ? 'are' : 'is') . ' stop-only or skipped, so '
+            . $f['path'] . ($f['size'] ? ' (' . abd_bytes($f['size']) . ')' : '') . ' is not in any set. Fine if it can be re-created or re-downloaded.');
+    }
+    if ($cov['cat']['skipped']) {
+        $out[] = abd_issue('info', 'skipped', abd_n(count($cov['cat']['skipped']), 'container') . ' skipped entirely',
+            abd_list_names($cov['cat']['skipped']) . ' are set to "Skip?" and are neither stopped nor backed up.');
+    }
+
+    // ---- flash copies piling up in the destination root
+    $flashLoose = array_values(array_filter($dest['loose']['files'], fn($f) => preg_match('/\.zip$/i', $f['name'])));
+    if (count($flashLoose) >= 3) {
+        $sz = array_sum(array_map(fn($f) => $f['size'], $flashLoose));
+        $out[] = abd_issue('info', 'flash-loose', 'Old flash zips pile up in the destination root',
+            'The flash backup copy lands outside the ab_ sets, so retention never deletes it. ' . count($flashLoose)
+            . ' zips, ' . abd_bytes($sz) . ' so far. Delete old ones by hand or point the copy somewhere else.');
+    }
+
+    // ---- VM meta
+    if ($latest && $latest['vm_meta_warning']) {
+        $out[] = abd_issue('info', 'vm-meta', 'VM metadata warning every run',
+            '"Back up VM meta" is on but the VM manager is disabled, which logs a warning on every run. Turn the option off.');
+    }
+
+    // ---- long downtime / empty archives
+    if ($latest && $latest['rows']) {
+        $byDown = $latest['rows'];
+        usort($byDown, fn($a, $b) => ($b['downtime'] ?? 0) <=> ($a['downtime'] ?? 0));
+        $top = $byDown[0];
+        if (($top['downtime'] ?? 0) >= 900) {
+            $next = array_filter(array_slice($byDown, 1, 2), fn($r) => ($r['downtime'] ?? 0) > 0);
+            $out[] = abd_issue('info', 'downtime', $top['name'] . ' is offline about ' . round($top['downtime'] / 60) . ' minutes a night',
+                'Its ' . abd_bytes($top['archive']) . ' archive takes ' . abd_dur($top['secs']) . '.'
+                . ($next ? ' ' . implode(' and ', array_map(fn($r) => $r['name'] . ' (' . abd_dur($r['downtime']) . ')', $next)) . ' are next.' : '')
+                . ' Consider excluding re-downloadable models or caches.');
+        }
+        $empty = array_filter($latest['rows'], fn($r) => $r['archive'] !== null && $r['archive'] < 1024);
+        if ($empty) {
+            $out[] = abd_issue('info', 'empty-archives', count($empty) === 1 ? reset($empty)['name'] . ' archive is empty' : count($empty) . ' archives are empty',
+                abd_list_names(array_map(fn($r) => $r['name'] . ' (' . abd_bytes($r['archive']) . ')', $empty))
+                . '. Their appdata holds almost nothing, so there is little worth backing up.');
+        }
+    }
+
+    $rank = ['critical' => 0, 'warning' => 1, 'info' => 2];
+    usort($out, fn($a, $b) => $rank[$a['sev']] <=> $rank[$b['sev']]);
+    return $out;
+}
+
+function abd_days_text(?float $days): string
+{
+    if ($days === null) return 'an unknown time';
+    if ($days < 1.5) return '1 day';
+    if ($days < 14) return round($days) . ' days';
+    if ($days < 60) return round($days / 7) . ' weeks';
+    return round($days / 30) . ' months';
+}
+
+function abd_overall_status(array $m, int $now): array
+{
+    $n = ['critical' => 0, 'warning' => 0, 'info' => 0];
+    foreach ($m['issues'] as $i) $n[$i['sev']]++;
+    $level = $n['critical'] ? 'critical' : ($n['warning'] ? 'warning' : 'ok');
+    $latest = $m['latest'];
+    $parts = [];
+    if ($latest) {
+        $when = match (true) {
+            date('Y-m-d', $latest['ts']) === date('Y-m-d', $now) => 'Last night\'s',
+            default => 'The last (' . abd_date($latest['ts'], false) . ')',
+        };
+        if ($latest['ts'] > $now - 86400 && (int) date('H', $latest['ts']) >= 12) $when = 'Today\'s';
+        $parts[] = match ($latest['state']) {
+            'ok' => "$when backup completed with no errors",
+            'failed' => "$when backup failed",
+            'running' => 'A backup is running now',
+            default => "$when backup did not finish",
+        };
+    }
+    $crit = array_values(array_filter($m['issues'], fn($i) => $i['sev'] === 'critical' && !in_array($i['key'], ['last-failed', 'last-incomplete'], true)));
+    if ($crit) $parts[] = ($latest && $latest['state'] === 'ok' ? 'but ' : '') . lcfirst($crit[0]['title']);
+    $s = $parts ? implode(', ', $parts) . '.' : '';
+    $counts = [];
+    if ($n['critical']) $counts[] = $n['critical'] . ' critical';
+    if ($n['warning']) $counts[] = $n['warning'] . ' warning' . ($n['warning'] > 1 ? 's' : '');
+    if ($counts) $s .= ' ' . implode(', ', $counts) . '.';
+    return [
+        'level' => $level, 'counts' => $n,
+        'headline' => ['critical' => 'Action needed', 'warning' => 'Attention needed', 'ok' => 'All good'][$level],
+        'summary' => trim($s),
+    ];
+}

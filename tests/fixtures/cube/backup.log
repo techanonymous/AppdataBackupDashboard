@@ -1,0 +1,103 @@
+[14.12.2026 01:00:01][ℹ️][Main] 👋 WELCOME TO APPDATA.BACKUP!! :D
+[14.12.2026 01:00:01][ℹ️][Main] Step 1/7: Preparing
+[14.12.2026 01:00:01][ℹ️][Main] Backing up from: @APPDATA@
+[14.12.2026 01:00:01][ℹ️][Main] Backing up to: @DEST@/ab_20261214_010001
+[14.12.2026 01:00:01][ℹ️][Main] Selected containers: Arkive, Glances, Strata, apprise-api, beszel-agent, dawarich, immich, linkwarden, readingglasses
+[14.12.2026 01:00:01][ℹ️][Main] Saving container XML files...
+[14.12.2026 01:02:05][ℹ️][Main] Auto-Update for 'apprise-api' is enabled but no update is available.
+[14.12.2026 01:02:05][ℹ️][Main] Auto-Update for 'Arkive' is enabled and update is available! Scheduling update after backup...
+[14.12.2026 01:02:05][ℹ️][Main] Method: Stop/Backup/Start
+[14.12.2026 01:02:05][ℹ️][Main] Step 2/7: Backing up containers
+[14.12.2026 01:02:05][ℹ️][readingglasses] Method: Stop all containers before continuing.
+[14.12.2026 01:02:05][ℹ️][readingglasses][rreading-glasses] Stopping rreading-glasses...  done! (took 0 seconds)
+[14.12.2026 01:02:05][ℹ️][readingglasses][postgresql18-rreading_glasses] Stopping postgresql18-rreading_glasses...  done! (took 1 seconds)
+[14.12.2026 01:02:06][ℹ️][Main] Starting backup for containers
+[14.12.2026 01:02:06][⚠️][rreading-glasses] rreading-glasses does not have any volume to back up! Skipping. Please consider ignoring this container.
+[14.12.2026 01:02:06][ℹ️][postgresql18-rreading_glasses] Backing up postgresql18-rreading_glasses: @APPDATA@/postgresql18-rreading_glasses...
+[14.12.2026 01:02:06][ℹ️][postgresql18-rreading_glasses] Archive created (6 MB, took 0 s)
+[14.12.2026 01:02:06][⚠️][postgresql18-rreading_glasses] Skipping verification for this container because it's not wanted!
+[14.12.2026 01:02:06][ℹ️][Main] Set containers to previous state
+[14.12.2026 01:02:06][ℹ️][postgresql18-rreading_glasses] Starting postgresql18-rreading_glasses... (try #1)  done!
+[14.12.2026 01:02:08][ℹ️][rreading-glasses] Starting rreading-glasses... (try #1)  done!
+[14.12.2026 01:02:23][ℹ️][linkwarden] Method: Stop all containers before continuing.
+[14.12.2026 01:02:23][ℹ️][linkwarden][Linkwarden] Stopping Linkwarden...  done! (took 1 seconds)
+[14.12.2026 01:02:24][ℹ️][linkwarden][postgresql18-linkwarden] Stopping postgresql18-linkwarden...  done! (took 0 seconds)
+[14.12.2026 01:02:24][ℹ️][Main] Starting backup for containers
+[14.12.2026 01:02:24][ℹ️][Linkwarden] Backing up Linkwarden: @APPDATA@/linkwarden...
+[14.12.2026 01:03:37][ℹ️][Linkwarden] Archive created (8.4 GB, took 1 min 13 s)
+[14.12.2026 01:03:37][⚠️][Linkwarden] Skipping verification for this container because it's not wanted!
+[14.12.2026 01:03:37][ℹ️][postgresql18-linkwarden] Backing up postgresql18-linkwarden: @APPDATA@/postgresql18-linkwarden...
+[14.12.2026 01:03:37][ℹ️][postgresql18-linkwarden] Archive created (51.2 MB, took 0 s)
+[14.12.2026 01:03:37][⚠️][postgresql18-linkwarden] Skipping verification for this container because it's not wanted!
+[14.12.2026 01:03:37][ℹ️][Main] Set containers to previous state
+[14.12.2026 01:03:37][ℹ️][postgresql18-linkwarden] Starting postgresql18-linkwarden... (try #1)  done!
+[14.12.2026 01:03:40][ℹ️][Linkwarden] Starting Linkwarden... (try #1)  done!
+[14.12.2026 01:03:43][ℹ️][dawarich] Method: Stop all containers before continuing.
+[14.12.2026 01:03:43][ℹ️][dawarich][dawarich_sidekiq] Stopping dawarich_sidekiq...  done! (took 4 seconds)
+[14.12.2026 01:03:50][ℹ️][dawarich][photon] Stopping photon...  done! (took 4 seconds)
+[14.12.2026 01:03:55][ℹ️][dawarich][dawarich_db] Stopping dawarich_db...  done! (took 0 seconds)
+[14.12.2026 01:03:55][ℹ️][Main] Starting backup for containers
+[14.12.2026 01:03:55][ℹ️][dawarich_sidekiq] Should NOT backup this container at all. Only include it in stop/start. Skipping backup...
+[14.12.2026 01:03:56][ℹ️][photon] Should NOT backup this container at all. Only include it in stop/start. Skipping backup...
+[14.12.2026 01:03:56][ℹ️][dawarich_db] Exclusion "@APPDATA@/dawarich/shared" is a whole volume of this container, so that volume is left out
+[14.12.2026 01:03:56][ℹ️][dawarich_db] Backing up dawarich_db: @APPDATA@/dawarich/db...
+[14.12.2026 01:03:59][ℹ️][dawarich_db] Archive created (156.4 MB, took 3 s)
+[14.12.2026 01:03:59][⚠️][dawarich_db] Skipping verification for this container because it's not wanted!
+[14.12.2026 01:03:59][ℹ️][Main] Set containers to previous state
+[14.12.2026 01:03:59][ℹ️][dawarich_db] Starting dawarich_db... (try #1)  done!
+[14.12.2026 01:04:05][ℹ️][photon] Starting photon... (try #1)  done!
+[14.12.2026 01:04:11][ℹ️][dawarich_sidekiq] Starting dawarich_sidekiq... (try #1)  done!
+[14.12.2026 01:04:13][ℹ️][immich] Method: Stop all containers before continuing.
+[14.12.2026 01:04:15][ℹ️][immich][immich_server] Stopping immich_server...  done! (took 0 seconds)
+[14.12.2026 01:04:15][ℹ️][immich][immich_postgres] Stopping immich_postgres...  done! (took 1 seconds)
+[14.12.2026 01:04:16][ℹ️][Main] Starting backup for containers
+[14.12.2026 01:04:16][ℹ️][immich_server] Leaving out external volumes (Save external volumes? is No): /mnt/cache-warm/immich, /mnt/cache-warm/immich-import
+[14.12.2026 01:04:16][⚠️][immich_server] immich_server does not have any volume to back up! Skipping. Please consider ignoring this container.
+[14.12.2026 01:04:55][ℹ️][immich_postgres] Backing up immich_postgres: @APPDATA@/immich/postgres...
+[14.12.2026 01:05:09][ℹ️][immich_postgres] Archive created (3.4 GB, took 14 s)
+[14.12.2026 01:05:09][⚠️][immich_postgres] Skipping verification for this container because it's not wanted!
+[14.12.2026 01:05:09][ℹ️][Main] Set containers to previous state
+[14.12.2026 01:05:09][ℹ️][immich_postgres] Starting immich_postgres... (try #1)  done!
+[14.12.2026 01:05:17][ℹ️][immich_server] Starting immich_server... (try #1)  done!
+[14.12.2026 01:19:55][ℹ️][Strata] Stopping Strata...  done! (took 29 seconds)
+[14.12.2026 01:20:19][ℹ️][Strata] Backing up Strata: @APPDATA@/strata...
+[14.12.2026 01:52:27][ℹ️][Strata] Archive created (169.9 GB, took 32 min 8 s)
+[14.12.2026 01:52:27][⚠️][Strata] Skipping verification for this container because it's not wanted!
+[14.12.2026 01:52:27][ℹ️][Strata] Starting Strata... (try #1)  done!
+[14.12.2026 02:27:12][ℹ️][Glances] Stopping Glances...  done! (took 0 seconds)
+[14.12.2026 02:27:14][ℹ️][Glances] Backing up Glances: @APPDATA@/glances...
+[14.12.2026 02:27:15][ℹ️][Glances] Archive created (110 B, took 0 s)
+[14.12.2026 02:27:15][⚠️][Glances] Skipping verification for this container because it's not wanted!
+[14.12.2026 02:27:15][ℹ️][Glances] Starting Glances... (try #1)  done!
+[14.12.2026 02:28:15][ℹ️][beszel-agent] Stopping beszel-agent...  done! (took 0 seconds)
+[14.12.2026 02:28:15][ℹ️][beszel-agent] Leaving out external volumes (Save external volumes? is No): /mnt, /var/run/docker.sock
+[14.12.2026 02:28:15][⚠️][beszel-agent] beszel-agent does not have any volume to back up! Skipping. Please consider ignoring this container.
+[14.12.2026 02:28:15][ℹ️][beszel-agent] Starting beszel-agent... (try #1)  done!
+[14.12.2026 02:28:36][ℹ️][Arkive] Stopping Arkive...  done! (took 1 seconds)
+[14.12.2026 02:28:37][ℹ️][Arkive] Removing container mapping "@APPDATA@" because it is a source path (exact match)!
+[14.12.2026 02:28:37][ℹ️][Arkive] '@APPDATA@/arkive/cache' is within mapped volume '@APPDATA@/arkive'! Ignoring!
+[14.12.2026 02:28:37][ℹ️][Arkive] Leaving out external volumes (Save external volumes? is No): /boot/config, /mnt/user/backups, /var/run/docker.sock
+[14.12.2026 02:28:37][ℹ️][Arkive] Backing up Arkive: @APPDATA@/arkive...
+[14.12.2026 02:28:37][ℹ️][Arkive] Archive created (56.4 KB, took 0 s)
+[14.12.2026 02:28:37][⚠️][Arkive] Skipping verification for this container because it's not wanted!
+[14.12.2026 02:28:37][ℹ️][Arkive] Installing planned update for Arkive...
+[14.12.2026 02:28:54][ℹ️][Arkive] 'Arkive' updated.
+[14.12.2026 02:28:54][ℹ️][Arkive] Starting Arkive... (try #1)  done!
+[14.12.2026 02:28:56][ℹ️][apprise-api] Stopping apprise-api...  done! (took 4 seconds)
+[14.12.2026 02:29:00][ℹ️][apprise-api] Backing up apprise-api: @APPDATA@/apprise-api...
+[14.12.2026 02:29:00][ℹ️][apprise-api] Archive created (341 B, took 0 s)
+[14.12.2026 02:29:00][⚠️][apprise-api] Skipping verification for this container because it's not wanted!
+[14.12.2026 02:29:00][ℹ️][apprise-api] Starting apprise-api... (try #1)  done!
+[14.12.2026 02:29:35][ℹ️][Main] Step 3/7: Backing up the flash drive
+[14.12.2026 02:31:09][ℹ️][Main] Flash backup created!
+[14.12.2026 02:31:09][ℹ️][Main] Copying the flash backup to '@DEST@/' as well...
+[14.12.2026 02:31:10][ℹ️][Main] Step 4/7: Backing up VM meta
+[14.12.2026 02:31:10][⚠️][Main] VM meta should be backed up but VM manager is disabled!
+[14.12.2026 02:31:10][ℹ️][Main] Step 5/7: Writing checksums
+[14.12.2026 02:31:21][ℹ️][Main] Checksums written for 138 files (took 11 s)
+[14.12.2026 02:31:21][ℹ️][Main] Flushing the backup to disk...
+[14.12.2026 02:31:24][ℹ️][Main] Step 6/7: Retention
+[14.12.2026 02:31:24][ℹ️][Main] Retention: older than 30 days deleted, keep at least 14; keeping 5 of 5 set(s)
+[14.12.2026 02:31:24][ℹ️][Main] Step 7/7: Finishing
+[14.12.2026 02:31:24][ℹ️][Main] DONE! Thanks for using this plugin and have a safe day ;)
+[14.12.2026 02:31:24][ℹ️][Main] ❤️

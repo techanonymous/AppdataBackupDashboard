@@ -1,0 +1,15 @@
+/Arkive|running|img/arkive:latest|bind>/boot/config>/boot-config;bind>@APPDATA@/arkive/cache>/cache;bind>@APPDATA@/arkive>/config;bind>@APPDATA@>/mnt/user/appdata;bind>/mnt/user/backups>/mnt/user/backups;bind>/var/run/docker.sock>/var/run/docker.sock;
+/apprise-api|running|img/apprise-api:latest|bind>@APPDATA@/apprise-api>/config;
+/beszel-agent|running|img/beszel-agent:latest|bind>/mnt>/extra;bind>/var/run/docker.sock>/var/run/docker.sock;
+/Glances|running|img/glances:latest|bind>@APPDATA@/glances>/glances;
+/Strata|running|img/strata:latest|bind>@APPDATA@/strata>/data;
+/dawarich_db|running|img/dawarich_db:latest|bind>@APPDATA@/dawarich/db>/var/lib/postgresql;bind>@APPDATA@/dawarich/shared>/shared;
+/dawarich_sidekiq|running|img/dawarich_sidekiq:latest|
+/photon|running|img/photon:latest|bind>@APPDATA@/dawarich/photon>/photon/data;
+/immich_postgres|running|img/immich_postgres:latest|bind>@APPDATA@/immich/postgres>/var/lib/postgresql/data;
+/immich_server|running|img/immich_server:latest|bind>/mnt/cache-warm/immich>/usr/src/app/upload;
+/Linkwarden|running|img/linkwarden:latest|bind>@APPDATA@/linkwarden>/data/data;
+/postgresql18-linkwarden|running|img/postgresql18-linkwarden:latest|bind>@APPDATA@/postgresql18-linkwarden>/var/lib/postgresql;
+/postgresql18-rreading_glasses|running|img/postgresql18-rreading_glasses:latest|bind>@APPDATA@/postgresql18-rreading_glasses>/var/lib/postgresql;
+/rreading-glasses|running|img/rreading-glasses:latest|
+/newapp|exited|img/newapp:latest|bind>@APPDATA@/newapp>/config;

@@ -1,0 +1,121 @@
+<?php
+require __DIR__ . '/harness.php';
+require __DIR__ . '/fixture.php';
+require_once ABD_PLUGIN . '/include/view.php';
+
+function keys(array $m): array { return array_column($m['issues'], 'sev', 'key'); }
+
+// ---- the cube fixture as collected on 14 Dec 2026
+[$env, $root] = fx_build();
+$m = abd_build_model($env);
+fx_cleanup($root);
+eq($m['status']['level'], 'warning', 'overall warning');
+eq($m['status']['headline'], 'Attention needed', 'headline');
+eq(count($m['sets']), 5, 'five sets');
+eq($m['sets'][0]['type'], 'Scheduled', 'newest is scheduled');
+eq($m['sets'][2]['type'], 'Manual', '12 Dec 14:17 is manual');
+eq($m['sets'][0]['state'], 'ok', 'newest ok');
+eq($m['schedule']['desc'], 'Daily 01:00', 'schedule');
+eq(date('Y-m-d H:i', $m['schedule']['next']), '2026-12-15 01:00', 'next run');
+$k = keys($m);
+eq($k['verify-off'] ?? null, 'warning', 'verify off warning');
+eq($k['gap'] ?? null, 'warning', '5→12 Dec gap');
+eq($k['unbacked-folders'] ?? null, 'warning', 'unbacked folders');
+eq($k['flash-loose'] ?? null, 'info', 'loose flash zips');
+eq($k['vm-meta'] ?? null, 'info', 'vm meta');
+eq($k['downtime'] ?? null, 'info', 'Strata downtime');
+eq($k['empty-archives'] ?? null, 'info', 'empty archives');
+eq($k['not-backed-up'] ?? null, 'warning', 'newapp not backed up');
+ok(!isset($k['stale']), 'not stale');
+ok(!isset($k['last-failed']), 'not failed');
+eq($m['coverage']['cat']['stoponly'], ['dawarich_sidekiq', 'photon'], 'stop-only');
+eq($m['coverage']['cat']['novolume'], ['beszel-agent', 'immich_server', 'rreading-glasses'], 'no volumes');
+eq($m['coverage']['cat']['missing'], ['newapp'], 'missing');
+eq(array_column($m['coverage']['unbacked'], 'name'), ['claude-code', 'model-trials'], 'unbacked folder names');
+eq(array_column($m['coverage']['stoponly_data'], 'name'), ['photon'], 'photon data uncovered');
+ok(isset($m['coverage']['external']['/mnt/cache-warm/immich']), 'immich library listed as external');
+ok(!isset($m['coverage']['external']['/var/run/docker.sock']), 'docker.sock filtered');
+eq($m['latest']['rows'][0]['name'], 'Strata', 'largest first');
+eq($m['latest']['rows'][0]['appdata'], 188.2e9, 'appdata size from du cache');
+eq($m['verification']['checksum_lines'], 12, 'checksum lines');
+eq($m['runway']['target'], 30, 'retention target 30 sets');
+eq($m['runway']['fits'], true, 'fits with fixture sizes');
+eq(count($m['days']), 30, '30 calendar days');
+eq(end($m['days'])['kind'], 'scheduled', 'today scheduled');
+eq($m['days'][19]['kind'], 'manual', '4 Dec manual');
+eq($m['days'][20]['kind'], 'manual', '5 Dec manual');
+eq($m['days'][21]['kind'], 'none', '6 Dec nothing');
+
+// Page and tile render without notices; values are escaped.
+$html = abd_render_page($m);
+ok(str_contains($html, 'Backup Dashboard') && str_contains($html, 'Issues &amp; recommendations'), 'page renders');
+ok(str_contains($html, 'ab_20261214_010001'), 'set listed');
+ok(!str_contains($html, '<script'), 'no script in page body');
+$tile = abd_render_tile_body($m);
+ok(str_contains($tile, 'Last backup'), 'tile renders');
+
+// ---- the real cube numbers: 348 GB sets with 4.83 TB free -> retention does not fit
+[$env, $root] = fx_build();
+$env['disk']['free'] = 4713399520 * 1024;
+$scale = 347.9e9 / 184.3e9;
+foreach (glob("$root/backups/ab_*/*.tar.zst") as $f) { $s = filesize($f); $h = fopen($f, 'r+'); ftruncate($h, (int) ($s * $scale)); fclose($h); }
+$m = abd_build_model($env);
+fx_cleanup($root);
+$k = keys($m);
+eq($k['retention-fit'] ?? null, 'critical', 'retention will not fit → critical');
+eq($m['status']['level'], 'critical', 'overall critical');
+ok($m['runway']['sets_left'] >= 13 && $m['runway']['sets_left'] <= 14, 'about 13-14 more sets: ' . $m['runway']['sets_left']);
+ok(str_contains($m['status']['summary'], 'but backup share will fill'), 'summary explains: ' . $m['status']['summary']);
+ok(!isset($k['dest-full']), 'no duplicate dest-full warning when runway fails');
+
+// ---- a failed newest run
+[$env, $root] = fx_build(['latest_log' => fn($l) => $l . "[14.12.2026 02:31:30][❌][Main] Archive for Strata could not be written\n"]);
+$m = abd_build_model($env);
+fx_cleanup($root);
+eq($m['latest']['state'], 'failed', 'failed state from error line');
+eq(keys($m)['last-failed'] ?? null, 'critical', 'last failed critical');
+ok(str_starts_with($m['status']['summary'], "Last night's backup failed"), 'failed summary');
+
+// ---- interrupted run (no DONE, nothing running)
+[$env, $root] = fx_build(['latest_log' => fn($l) => preg_replace('/^.*(DONE!|❤️).*$\n?/mu', '', $l)]);
+$m = abd_build_model($env);
+fx_cleanup($root);
+eq($m['latest']['state'], 'incomplete', 'incomplete');
+eq(keys($m)['last-incomplete'] ?? null, 'critical', 'incomplete critical');
+
+// ---- running now
+[$env, $root] = fx_build(['latest_log' => fn($l) => preg_replace('/^.*(DONE!|❤️).*$\n?/mu', '', $l), 'env' => ['running' => true]]);
+$m = abd_build_model($env);
+fx_cleanup($root);
+eq($m['latest']['state'], 'running', 'running');
+eq(keys($m)['running'] ?? null, 'info', 'running info');
+
+// ---- stale: three days without a run
+[$env, $root] = fx_build(['now' => mktime(12, 0, 0, 12, 17, 2026)]);
+$m = abd_build_model($env);
+fx_cleanup($root);
+eq(keys($m)['stale'] ?? null, 'critical', 'stale after 3 days');
+
+// ---- no checksums written
+[$env, $root] = fx_build(['no_checksums' => true]);
+$m = abd_build_model($env);
+fx_cleanup($root);
+eq(count($m['verification']['sets_without_checksums']), 5, 'all sets lack checksums');
+eq(keys($m)['checksums-missing'] ?? null, 'warning', 'missing checksums warning');
+
+// ---- Docker stopped: coverage falls back to config + log
+[$env, $root] = fx_build(['env' => ['docker' => null]]);
+$m = abd_build_model($env);
+fx_cleanup($root);
+ok(!$m['coverage']['docker'], 'docker flag false');
+ok(in_array('Strata', $m['coverage']['cat']['archived'], true), 'archived from log');
+
+// ---- system paths never count as uncovered data
+foreach (['/var/log', '/var/lib/docker/containers', '/var/run/docker.sock', '/etc/localtime', '/mnt', '/dev/dri'] as $p) ok(abd_noise_path($p), "noise: $p");
+foreach (['/mnt/user/media', '/mnt/cache-warm/immich', '/var/lib/data'] as $p) ok(!abd_noise_path($p), "data: $p");
+
+// ---- Appdata Backup not installed
+$m = abd_build_model(['now' => time(), 'config' => null]);
+eq($m['status']['level'], 'unknown', 'not installed');
+ok(str_contains(abd_render_page($m), 'Appdata Backup not found'), 'not-installed page');
+done();

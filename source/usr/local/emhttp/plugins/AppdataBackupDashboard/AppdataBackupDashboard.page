@@ -1,0 +1,7 @@
+Menu="Utilities"
+Title="Backup Dashboard"
+Icon="abdashboard.png"
+Tag="archive"
+Markdown="false"
+---
+<?php require_once '/usr/local/emhttp/plugins/AppdataBackupDashboard/include/page.php'; ?>

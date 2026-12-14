@@ -1,0 +1,45 @@
+{
+ "archives": {
+  "Arkive": 56381,
+  "Glances": 110,
+  "Strata": 169859734245,
+  "apprise-api": 341,
+  "dawarich_db": 156351955,
+  "immich_postgres": 3369781400,
+  "Linkwarden": 8394828083,
+  "postgresql18-linkwarden": 51219258,
+  "postgresql18-rreading_glasses": 6009400
+ },
+ "sets": {
+  "ab_20261214_010001": {
+   "scale": 1.0,
+   "type": "sched",
+   "flash": 2441825369
+  },
+  "ab_20261213_010001": {
+   "scale": 0.9999,
+   "type": "sched",
+   "flash": 2441000000
+  },
+  "ab_20261212_141752": {
+   "scale": 0.999,
+   "type": "manual",
+   "flash": 2440000000
+  },
+  "ab_20261205_090402": {
+   "scale": 0.83,
+   "type": "manual",
+   "flash": 2430000000
+  },
+  "ab_20261204_121717": {
+   "scale": 1.49,
+   "type": "manual",
+   "flash": 2420000000
+  }
+ },
+ "loose_zips": 5,
+ "disk": {
+  "total": 137992966184960,
+  "free": 4826521108480
+ }
+}

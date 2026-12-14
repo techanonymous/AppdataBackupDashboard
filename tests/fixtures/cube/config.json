@@ -1,0 +1,208 @@
+{
+  "settingsVersion": "3",
+  "backupMethod": "oneAfterTheOther",
+  "snapshotMode": "no",
+  "retentionMode": "age",
+  "deleteBackupsOlderThan": "30",
+  "keepMinBackups": "14",
+  "keepDaily": "7",
+  "keepWeekly": "4",
+  "keepMonthly": "12",
+  "keepYearly": "3",
+  "allowedSources": "@APPDATA@",
+  "destination": "@DEST@/",
+  "compression": "yesMulticore",
+  "compressionCpuLimit": "64",
+  "flashBackup": "yes",
+  "flashBackupCopy": "@DEST@/",
+  "backupVMMeta": "yes",
+  "defaults": {
+    "dontStop": "no",
+    "verifyBackup": "no",
+    "ignoreBackupErrors": "no",
+    "updateContainer": "yes",
+    "skip": "no"
+  },
+  "notification": "error",
+  "backupFrequency": "daily",
+  "backupFrequencyHour": "1",
+  "backupFrequencyMinute": "00",
+  "extraSchedule": "no",
+  "containerSettings": {
+    "Arkive": {
+      "skip": "no",
+      "group": "",
+      "backupExtVolumes": "no",
+      "updateContainer": "",
+      "exclude": "@APPDATA@/arkive/cache\r\n@APPDATA@/arkive/dumps",
+      "skipBackup": "no",
+      "verifyBackup": "",
+      "ignoreBackupErrors": "",
+      "dontStop": ""
+    },
+    "apprise-api": {
+      "skip": "no",
+      "group": "",
+      "backupExtVolumes": "no",
+      "updateContainer": "",
+      "exclude": "",
+      "skipBackup": "no",
+      "verifyBackup": "",
+      "ignoreBackupErrors": "",
+      "dontStop": ""
+    },
+    "beszel-agent": {
+      "skip": "no",
+      "group": "",
+      "backupExtVolumes": "no",
+      "updateContainer": "",
+      "exclude": "",
+      "skipBackup": "no",
+      "verifyBackup": "",
+      "ignoreBackupErrors": "",
+      "dontStop": ""
+    },
+    "Glances": {
+      "skip": "no",
+      "group": "",
+      "backupExtVolumes": "no",
+      "updateContainer": "",
+      "exclude": "",
+      "skipBackup": "no",
+      "verifyBackup": "",
+      "ignoreBackupErrors": "",
+      "dontStop": ""
+    },
+    "Strata": {
+      "skip": "no",
+      "group": "",
+      "backupExtVolumes": "no",
+      "updateContainer": "",
+      "exclude": "@APPDATA@/strata/Strata-data/conversation-spill",
+      "skipBackup": "no",
+      "verifyBackup": "",
+      "ignoreBackupErrors": "",
+      "dontStop": ""
+    },
+    "dawarich_db": {
+      "skip": "no",
+      "group": "dawarich",
+      "backupExtVolumes": "no",
+      "updateContainer": "",
+      "exclude": "@APPDATA@/dawarich/shared",
+      "skipBackup": "no",
+      "verifyBackup": "",
+      "ignoreBackupErrors": "",
+      "dontStop": ""
+    },
+    "dawarich_sidekiq": {
+      "skip": "no",
+      "group": "dawarich",
+      "backupExtVolumes": "no",
+      "updateContainer": "",
+      "exclude": "",
+      "skipBackup": "yes",
+      "verifyBackup": "",
+      "ignoreBackupErrors": "",
+      "dontStop": ""
+    },
+    "photon": {
+      "skip": "no",
+      "group": "dawarich",
+      "backupExtVolumes": "no",
+      "updateContainer": "",
+      "exclude": "",
+      "skipBackup": "yes",
+      "verifyBackup": "",
+      "ignoreBackupErrors": "",
+      "dontStop": ""
+    },
+    "immich_postgres": {
+      "skip": "no",
+      "group": "immich",
+      "backupExtVolumes": "no",
+      "updateContainer": "",
+      "exclude": "",
+      "skipBackup": "no",
+      "verifyBackup": "",
+      "ignoreBackupErrors": "",
+      "dontStop": ""
+    },
+    "immich_server": {
+      "skip": "no",
+      "group": "immich",
+      "backupExtVolumes": "no",
+      "updateContainer": "",
+      "exclude": "",
+      "skipBackup": "no",
+      "verifyBackup": "",
+      "ignoreBackupErrors": "",
+      "dontStop": ""
+    },
+    "Linkwarden": {
+      "skip": "no",
+      "group": "linkwarden",
+      "backupExtVolumes": "no",
+      "updateContainer": "",
+      "exclude": "",
+      "skipBackup": "no",
+      "verifyBackup": "",
+      "ignoreBackupErrors": "",
+      "dontStop": ""
+    },
+    "postgresql18-linkwarden": {
+      "skip": "no",
+      "group": "linkwarden",
+      "backupExtVolumes": "no",
+      "updateContainer": "",
+      "exclude": "",
+      "skipBackup": "no",
+      "verifyBackup": "",
+      "ignoreBackupErrors": "",
+      "dontStop": ""
+    },
+    "postgresql18-rreading_glasses": {
+      "skip": "no",
+      "group": "readingglasses",
+      "backupExtVolumes": "no",
+      "updateContainer": "",
+      "exclude": "",
+      "skipBackup": "no",
+      "verifyBackup": "",
+      "ignoreBackupErrors": "",
+      "dontStop": ""
+    },
+    "rreading-glasses": {
+      "skip": "no",
+      "group": "readingglasses",
+      "backupExtVolumes": "no",
+      "updateContainer": "",
+      "exclude": "",
+      "skipBackup": "no",
+      "verifyBackup": "",
+      "ignoreBackupErrors": "",
+      "dontStop": ""
+    }
+  },
+  "containerGroupOrder": {
+    "dawarich": [
+      "dawarich_db",
+      "photon",
+      "dawarich_sidekiq"
+    ],
+    "immich": [
+      "immich_postgres",
+      "immich_server"
+    ],
+    "linkwarden": [
+      "postgresql18-linkwarden",
+      "Linkwarden"
+    ],
+    "readingglasses": [
+      "postgresql18-rreading_glasses",
+      "rreading-glasses"
+    ]
+  },
+  "includeFiles": "",
+  "globalExclusions": ""
+}

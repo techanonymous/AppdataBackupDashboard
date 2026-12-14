@@ -1,0 +1,70 @@
+name: release
+
+# Cut a release by pushing a date tag from main:
+#   1. add a ###2026.12.20### block to <CHANGES> in AppdataBackupDashboard.plg, commit, push
+#   2. git tag 2026.12.20 && git push --tags
+# This workflow runs the tests, builds abdashboard.txz, patches version / md5 /
+# pkgURL in the plg on main, and publishes the release. Unraid polls that plg.
+on:
+  push:
+    tags: ['20*']
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    uses: ./.github/workflows/tests.yml
+
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Tag must point at main
+        run: |
+          test "$(git rev-parse HEAD)" = "$(git rev-parse "$GITHUB_REF_NAME^{commit}")" \
+            || { echo "::error::tag $GITHUB_REF_NAME is not main's tip"; exit 1; }
+
+      - name: Extract changelog for this version
+        run: |
+          awk -v v="###$GITHUB_REF_NAME###" '$0==v {f=1; next} /^###/ {f=0} /<\/CHANGES>/ {f=0} f' \
+            AppdataBackupDashboard.plg > block.md
+          test -s block.md || { echo "::error::no ###$GITHUB_REF_NAME### block in <CHANGES>"; exit 1; }
+          { echo "## Highlights"; echo; cat block.md; } > notes.md
+
+      - name: Build abdashboard.txz
+        run: bash build.sh "$GITHUB_REF_NAME"
+
+      - name: Patch version, md5 and pkgURL in the plg
+        run: |
+          MD5=$(md5sum releases/abdashboard.txz | cut -d' ' -f1)
+          VER="$GITHUB_REF_NAME"
+          sed -i \
+            -e "s|<!ENTITY version .*|<!ENTITY version   \"$VER\">|" \
+            -e "s|<!ENTITY md5 .*|<!ENTITY md5       \"$MD5\">|" \
+            -e "s|\(<!ENTITY pkgURL .*/download/\)[^/]*\(/abdashboard.txz\">\)|\1$VER\2|" \
+            AppdataBackupDashboard.plg
+          if ! grep -q "ENTITY version .*\"$VER\"" AppdataBackupDashboard.plg \
+            || ! grep -q "ENTITY md5 .*\"$MD5\"" AppdataBackupDashboard.plg \
+            || ! grep -q "/download/$VER/abdashboard.txz" AppdataBackupDashboard.plg; then
+            echo "::error::plg patch missed an entity"; grep '<!ENTITY' AppdataBackupDashboard.plg; exit 1
+          fi
+
+      - name: Commit the bumped plg to main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit AppdataBackupDashboard.plg -m "Release $GITHUB_REF_NAME"
+          git push origin main
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" releases/abdashboard.txz \
+            -t "$GITHUB_REF_NAME" -F notes.md --generate-notes
