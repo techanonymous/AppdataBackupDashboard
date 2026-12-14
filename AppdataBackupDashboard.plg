@@ -13,6 +13,12 @@
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="&icon;" min="7.0.0">
 
 <CHANGES>
+###2026.12.14.4###
+**Fixed**
+- **Text running off the page.** Unraid's own styles stop table text from
+  wrapping, so long lists in Coverage, Configuration and Verification ran
+  off screen and past their panels. Table text now wraps.
+
 ###2026.12.14.3###
 **Fixed**
 - **Tools page.** Backup Dashboard now shows as one icon in its own

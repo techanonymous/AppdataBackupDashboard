@@ -157,3 +157,11 @@
 .abd-tile .abd-sev-critical { color: #ffd3ce; background: #7a2a22; }
 .abd-tile .abd-sev-warning { color: #2a1d00; background: #f0b323; }
 .abd-tile .abd-v-crit { color: var(--abd-crit); } .abd-tile .abd-v-warn { color: var(--abd-warn-t); } .abd-tile .abd-v-ok { color: var(--abd-ok); }
+
+/* Unraid's own stylesheet sets white-space: nowrap on table cells, which
+   pushed long container lists off screen and past the panel background. */
+.abd-t th, .abd-t td { white-space: normal !important; overflow-wrap: anywhere; word-break: normal; }
+.abd-t .abd-num, .abd-t td.abd-num, .abd-t th.abd-num { white-space: nowrap !important; }
+.abd-t:not(.abd-wide) { table-layout: fixed; }
+.abd-pad > *, .abd-panel > * { min-width: 0; max-width: 100%; }
+.abd-grow, .abd-side, .abd-col { min-width: 0; max-width: 100%; }
