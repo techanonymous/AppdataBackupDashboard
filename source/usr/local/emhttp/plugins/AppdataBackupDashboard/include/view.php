@@ -201,12 +201,12 @@ function abd_sets_panel(array $m): string
         if ($s['checksum_lines'] === null && $s['state'] === 'ok') $bits[] = 'no checksums';
         $rows .= '<tr><td>' . abd_h($s['name']) . '</td><td>' . abd_h($s['type']) . '</td><td>' . abd_h(date('j M H:i', (int) $s['start'])) . '</td>'
             . '<td class="abd-num">' . abd_h(abd_dur($s['duration'])) . '</td><td class="abd-num">' . abd_h(abd_bytes($s['size'])) . '</td>'
-            . '<td class="abd-num">' . abd_h($s['selected'] !== null ? (string) $s['selected'] : (string) $s['archive_count']) . '</td>'
+            . '<td class="abd-num">' . abd_h((string) $s['archive_count']) . '</td>'
             . '<td>' . $res . ($bits ? ' · ' . abd_h(implode(', ', $bits)) : '') . '</td></tr>';
     }
     if ($rows === '') $rows = '<tr><td colspan="7">No sets yet.</td></tr>';
     return abd_section('Backup sets', '<div class="abd-scroll"><table class="abd-t abd-wide"><thead><tr><th scope="col">Set</th><th scope="col">Type</th><th scope="col">Started</th>'
-        . '<th scope="col" class="abd-num">Duration</th><th scope="col" class="abd-num">Size</th><th scope="col" class="abd-num" title="Containers and groups selected for the run">Selected</th>'
+        . '<th scope="col" class="abd-num">Duration</th><th scope="col" class="abd-num">Size</th><th scope="col" class="abd-num" title="Container archives in the set">Archives</th>'
         . '<th scope="col">Result</th></tr></thead><tbody>' . $rows . '</tbody></table></div>', 'abd-grow');
 }
 

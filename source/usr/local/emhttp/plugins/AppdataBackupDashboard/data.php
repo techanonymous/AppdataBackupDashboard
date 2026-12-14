@@ -12,7 +12,9 @@ require_once __DIR__ . '/include/view.php';
 $force = ($_GET['refresh'] ?? '') === '1';
 $view = (string) ($_GET['view'] ?? 'page');
 try {
-    $m = abd_get_model($force);
+    // The page's timed auto-refresh takes the cache and lets a background job
+    // rebuild it; the Refresh button (refresh=1) waits for a fresh build.
+    $m = $force ? abd_get_model(true) : (abd_get_model(false, true) ?? abd_get_model(true));
 } catch (Throwable $e) {
     http_response_code(500);
     header('Content-Type: text/plain; charset=utf-8');

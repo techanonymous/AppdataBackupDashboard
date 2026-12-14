@@ -5,10 +5,16 @@ require_once __DIR__ . '/cache.php';
 require_once __DIR__ . '/view.php';
 
 try {
-    $abdM = abd_get_model();
-    $abdBody = abd_render_tile_body($abdM);
-    $abdLvl = $abdM['status']['level'] ?? 'unknown';
-    $abdHead = $abdM['status']['headline'] ?? 'Unknown';
+    $abdM = abd_get_model(false, true);
+    if ($abdM === null) {
+        $abdBody = '<div class="abd-tile-sum abd-lvl-unknown">Reading backup data for the first time. Reload in a moment.</div>';
+        $abdLvl = 'unknown';
+        $abdHead = 'Loading';
+    } else {
+        $abdBody = abd_render_tile_body($abdM);
+        $abdLvl = $abdM['status']['level'] ?? 'unknown';
+        $abdHead = $abdM['status']['headline'] ?? 'Unknown';
+    }
 } catch (Throwable $e) {
     $abdBody = '<div class="abd-tile-sum abd-lvl-critical">Could not read backup data: ' . abd_h($e->getMessage()) . '</div>';
     $abdLvl = 'critical';

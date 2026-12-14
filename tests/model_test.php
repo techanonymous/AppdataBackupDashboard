@@ -110,6 +110,10 @@ fx_cleanup($root);
 ok(!$m['coverage']['docker'], 'docker flag false');
 ok(in_array('Strata', $m['coverage']['cat']['archived'], true), 'archived from log');
 
+// ---- system paths never count as uncovered data
+foreach (['/var/log', '/var/lib/docker/containers', '/var/run/docker.sock', '/etc/localtime', '/mnt', '/dev/dri'] as $p) ok(abd_noise_path($p), "noise: $p");
+foreach (['/mnt/user/media', '/mnt/cache-warm/immich', '/var/lib/data'] as $p) ok(!abd_noise_path($p), "data: $p");
+
 // ---- Appdata Backup not installed
 $m = abd_build_model(['now' => time(), 'config' => null]);
 eq($m['status']['level'], 'unknown', 'not installed');

@@ -69,6 +69,7 @@ function abd_build_model(array $env): array
     $statusSets = [];
     foreach (($env['status']['sets'] ?? []) as $s) if (isset($s['date'])) $statusSets[$s['date']] = $s;
 
+    $t0 = microtime(true);
     $sets = $dest !== '' ? abd_scan_sets($dest) : [];
     $prevArchives = null;
     foreach (array_reverse(array_keys($sets)) as $i) {   // oldest first, so deltas can look back
@@ -101,7 +102,7 @@ function abd_build_model(array $env): array
             'xml' => $files['xml'], 'checksum_lines' => $files['checksum_lines'],
             'type' => $scheduled ? 'Scheduled' : 'Manual',
             'log' => $log,
-            'selected' => $log ? count($log['selected']) : null,
+            'selected' => count($files['archives']),
             'warnings' => $log ? count($log['warnings']) : null,
             'errors' => $log ? count($log['errors']) : null,
             'updates' => $log ? count($log['updated']) : null,
@@ -112,6 +113,8 @@ function abd_build_model(array $env): array
         unset($s);
     }
     unset($s);
+
+    $m['timings']['sets'] = round(microtime(true) - $t0, 2);
 
     // Light copy for the history table (no full logs or archive lists).
     foreach ($sets as $s) {
@@ -147,7 +150,9 @@ function abd_build_model(array $env): array
     $m['days'] = abd_calendar($sets, $sched, $now);
 
     // ------------------------------------------------------ coverage etc.
+    $t0 = microtime(true);
     $m['coverage'] = abd_coverage($cfg, $latest, $env['docker'] ?? null, $sources, $env['sizes'] ?? null);
+    $m['timings']['coverage'] = round(microtime(true) - $t0, 2);
     $m['verification'] = abd_verification($cfg, $latest, $sets, $env['verify_dir'] ?? null);
 
     // ------------------------------------------------------------- issues
@@ -447,7 +452,7 @@ function abd_coverage(array $cfg, ?array $latest, ?array $docker, array $sources
 /** System paths that are never "data" in the coverage sense. */
 function abd_noise_path(string $p): bool
 {
-    return (bool) preg_match('#^(/var/run|/run|/dev|/proc|/sys|/etc|/tmp|/usr|/lib|/boot/config$|/mnt$|/mnt/user$|/$)#', $p)
+    return (bool) preg_match('#^(/var/(run|lib/docker|log|cache|tmp)|/run|/dev|/proc|/sys|/etc|/tmp|/usr|/lib|/boot/config$|/mnt$|/mnt/user$|/$)#', $p)
         || str_ends_with($p, 'docker.sock');
 }
 

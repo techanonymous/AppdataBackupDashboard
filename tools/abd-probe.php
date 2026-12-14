@@ -875,6 +875,7 @@ function abd_build_model(array $env): array
     $statusSets = [];
     foreach (($env['status']['sets'] ?? []) as $s) if (isset($s['date'])) $statusSets[$s['date']] = $s;
 
+    $t0 = microtime(true);
     $sets = $dest !== '' ? abd_scan_sets($dest) : [];
     $prevArchives = null;
     foreach (array_reverse(array_keys($sets)) as $i) {   // oldest first, so deltas can look back
@@ -907,7 +908,7 @@ function abd_build_model(array $env): array
             'xml' => $files['xml'], 'checksum_lines' => $files['checksum_lines'],
             'type' => $scheduled ? 'Scheduled' : 'Manual',
             'log' => $log,
-            'selected' => $log ? count($log['selected']) : null,
+            'selected' => count($files['archives']),
             'warnings' => $log ? count($log['warnings']) : null,
             'errors' => $log ? count($log['errors']) : null,
             'updates' => $log ? count($log['updated']) : null,
@@ -918,6 +919,8 @@ function abd_build_model(array $env): array
         unset($s);
     }
     unset($s);
+
+    $m['timings']['sets'] = round(microtime(true) - $t0, 2);
 
     // Light copy for the history table (no full logs or archive lists).
     foreach ($sets as $s) {
@@ -953,7 +956,9 @@ function abd_build_model(array $env): array
     $m['days'] = abd_calendar($sets, $sched, $now);
 
     // ------------------------------------------------------ coverage etc.
+    $t0 = microtime(true);
     $m['coverage'] = abd_coverage($cfg, $latest, $env['docker'] ?? null, $sources, $env['sizes'] ?? null);
+    $m['timings']['coverage'] = round(microtime(true) - $t0, 2);
     $m['verification'] = abd_verification($cfg, $latest, $sets, $env['verify_dir'] ?? null);
 
     // ------------------------------------------------------------- issues
@@ -1253,7 +1258,7 @@ function abd_coverage(array $cfg, ?array $latest, ?array $docker, array $sources
 /** System paths that are never "data" in the coverage sense. */
 function abd_noise_path(string $p): bool
 {
-    return (bool) preg_match('#^(/var/run|/run|/dev|/proc|/sys|/etc|/tmp|/usr|/lib|/boot/config$|/mnt$|/mnt/user$|/$)#', $p)
+    return (bool) preg_match('#^(/var/(run|lib/docker|log|cache|tmp)|/run|/dev|/proc|/sys|/etc|/tmp|/usr|/lib|/boot/config$|/mnt$|/mnt/user$|/$)#', $p)
         || str_ends_with($p, 'docker.sock');
 }
 
@@ -1477,12 +1482,12 @@ function abd_sets_panel(array $m): string
         if ($s['checksum_lines'] === null && $s['state'] === 'ok') $bits[] = 'no checksums';
         $rows .= '<tr><td>' . abd_h($s['name']) . '</td><td>' . abd_h($s['type']) . '</td><td>' . abd_h(date('j M H:i', (int) $s['start'])) . '</td>'
             . '<td class="abd-num">' . abd_h(abd_dur($s['duration'])) . '</td><td class="abd-num">' . abd_h(abd_bytes($s['size'])) . '</td>'
-            . '<td class="abd-num">' . abd_h($s['selected'] !== null ? (string) $s['selected'] : (string) $s['archive_count']) . '</td>'
+            . '<td class="abd-num">' . abd_h((string) $s['archive_count']) . '</td>'
             . '<td>' . $res . ($bits ? ' · ' . abd_h(implode(', ', $bits)) : '') . '</td></tr>';
     }
     if ($rows === '') $rows = '<tr><td colspan="7">No sets yet.</td></tr>';
     return abd_section('Backup sets', '<div class="abd-scroll"><table class="abd-t abd-wide"><thead><tr><th scope="col">Set</th><th scope="col">Type</th><th scope="col">Started</th>'
-        . '<th scope="col" class="abd-num">Duration</th><th scope="col" class="abd-num">Size</th><th scope="col" class="abd-num" title="Containers and groups selected for the run">Selected</th>'
+        . '<th scope="col" class="abd-num">Duration</th><th scope="col" class="abd-num">Size</th><th scope="col" class="abd-num" title="Container archives in the set">Archives</th>'
         . '<th scope="col">Result</th></tr></thead><tbody>' . $rows . '</tbody></table></div>', 'abd-grow');
 }
 
@@ -1714,9 +1719,12 @@ $cfg = abd_read_json(ABD_AB_CFG);
 $sizes = abd_read_sizes();
 $ver = @parse_ini_file('/etc/unraid-version');
 $t0 = microtime(true);
+$td = microtime(true);
+$docker = abd_docker_containers();
+$tDocker = round(microtime(true) - $td, 2);
 $env = [
     'now' => time(), 'config' => $cfg, 'status' => abd_read_json(ABD_AB_STAT), 'cron' => abd_read_cron(),
-    'docker' => abd_docker_containers(), 'sizes' => $sizes, 'running' => abd_backup_running(),
+    'docker' => $docker, 'sizes' => $sizes, 'running' => abd_backup_running(),
     'live_log' => ABD_AB_TMP . '/ab.log', 'ab_version' => abd_plugin_version(), 'hostname' => gethostname() ?: '',
     'unraid' => is_array($ver) ? (string) ($ver['version'] ?? '') : '', 'verify_dir' => ABD_CACHE,
 ];
@@ -1725,7 +1733,7 @@ $took = round(microtime(true) - $t0, 2);
 if (in_array('html', $argv ?? [], true)) { echo abd_render_page($m); exit; }
 $l = $m['latest'] ?? null;
 $out = [
-    'took_s' => $took, 'status' => $m['status'], 'tz' => $m['tz'], 'ab_version' => $m['ab_version'],
+    'took_s' => $took, 'timings' => ['docker' => $tDocker] + ($m['timings'] ?? []), 'status' => $m['status'], 'tz' => $m['tz'], 'ab_version' => $m['ab_version'],
     'schedule' => ['desc' => $m['schedule']['desc'] ?? null, 'next' => isset($m['schedule']['next']) ? date('c', $m['schedule']['next']) : null],
     'issues' => array_map(fn($i) => strtoupper($i['sev']) . ' | ' . $i['title'] . ' | ' . $i['body'], $m['issues']),
     'sets' => array_map(fn($s) => implode(' | ', [$s['name'], $s['type'], $s['state'], abd_dur($s['duration']), abd_bytes($s['size']),

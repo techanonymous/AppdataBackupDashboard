@@ -19,15 +19,33 @@ function abd_signature(): string
     return md5(implode('|', $parts));
 }
 
-function abd_get_model(bool $force = false): array
+/**
+ * $force:      rebuild now (the Refresh button).
+ * $allowStale: return the cached model even if it is out of date and rebuild
+ *              it in the background instead. A full build takes several
+ *              seconds on a big server (docker inspect, stat over shfs), so
+ *              the Dashboard tile and the page's auto-refresh never wait on it.
+ */
+function abd_get_model(bool $force = false, bool $allowStale = false): ?array
+{
+    $file = ABD_CACHE . '/model.json';
+    $c = (!$force && is_file($file)) ? abd_read_json($file) : null;
+    if ($c && isset($c['model'])) {
+        $maxAge = !empty($c['model']['running']) ? 20 : 300;
+        $fresh = ($c['sig'] ?? '') === abd_signature() && time() - (int) ($c['model']['generated'] ?? 0) < $maxAge;
+        if ($fresh) return $c['model'];
+        if ($allowStale) { abd_refresh_in_background(); return $c['model']; }
+    } elseif ($allowStale && !$force) {
+        abd_refresh_in_background();
+        return null;
+    }
+    return abd_rebuild_model();
+}
+
+function abd_rebuild_model(): array
 {
     $file = ABD_CACHE . '/model.json';
     $sig = abd_signature();
-    if (!$force && is_file($file)) {
-        $c = abd_read_json($file);
-        $maxAge = !empty($c['model']['running']) ? 20 : 300;
-        if ($c && ($c['sig'] ?? '') === $sig && time() - (int) ($c['model']['generated'] ?? 0) < $maxAge) return $c['model'];
-    }
     $m = abd_build_model(abd_live_env());
     if (!is_dir(ABD_CACHE)) @mkdir(ABD_CACHE, 0755, true);
     $tmp = $file . '.' . getmypid();
@@ -35,6 +53,16 @@ function abd_get_model(bool $force = false): array
         @rename($tmp, $file);
     }
     return $m;
+}
+
+function abd_refresh_in_background(): void
+{
+    $lock = ABD_CACHE . '/model.building';
+    if (is_file($lock) && time() - (int) @filemtime($lock) < 120) return;
+    if (!is_dir(ABD_CACHE)) @mkdir(ABD_CACHE, 0755, true);
+    @touch($lock);
+    $script = dirname(__DIR__) . '/scripts/refresh_model.php';
+    @exec('nohup php ' . escapeshellarg($script) . ' >/dev/null 2>&1 &');
 }
 
 /** Light or dark palette, from Unraid's display settings. */

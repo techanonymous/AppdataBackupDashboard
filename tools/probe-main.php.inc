@@ -4,9 +4,12 @@ $cfg = abd_read_json(ABD_AB_CFG);
 $sizes = abd_read_sizes();
 $ver = @parse_ini_file('/etc/unraid-version');
 $t0 = microtime(true);
+$td = microtime(true);
+$docker = abd_docker_containers();
+$tDocker = round(microtime(true) - $td, 2);
 $env = [
     'now' => time(), 'config' => $cfg, 'status' => abd_read_json(ABD_AB_STAT), 'cron' => abd_read_cron(),
-    'docker' => abd_docker_containers(), 'sizes' => $sizes, 'running' => abd_backup_running(),
+    'docker' => $docker, 'sizes' => $sizes, 'running' => abd_backup_running(),
     'live_log' => ABD_AB_TMP . '/ab.log', 'ab_version' => abd_plugin_version(), 'hostname' => gethostname() ?: '',
     'unraid' => is_array($ver) ? (string) ($ver['version'] ?? '') : '', 'verify_dir' => ABD_CACHE,
 ];
@@ -15,7 +18,7 @@ $took = round(microtime(true) - $t0, 2);
 if (in_array('html', $argv ?? [], true)) { echo abd_render_page($m); exit; }
 $l = $m['latest'] ?? null;
 $out = [
-    'took_s' => $took, 'status' => $m['status'], 'tz' => $m['tz'], 'ab_version' => $m['ab_version'],
+    'took_s' => $took, 'timings' => ['docker' => $tDocker] + ($m['timings'] ?? []), 'status' => $m['status'], 'tz' => $m['tz'], 'ab_version' => $m['ab_version'],
     'schedule' => ['desc' => $m['schedule']['desc'] ?? null, 'next' => isset($m['schedule']['next']) ? date('c', $m['schedule']['next']) : null],
     'issues' => array_map(fn($i) => strtoupper($i['sev']) . ' | ' . $i['title'] . ' | ' . $i['body'], $m['issues']),
     'sets' => array_map(fn($s) => implode(' | ', [$s['name'], $s['type'], $s['state'], abd_dur($s['duration']), abd_bytes($s['size']),
