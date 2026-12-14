@@ -121,7 +121,9 @@ fx_cleanup($pr);
 foreach (['abd-sec-sets', 'abd-sec-largest', 'abd-sec-dest', 'abd-sec-coverage'] as $id) {
     ok(str_contains($html, 'id="' . $id . '"') && str_contains($html, 'data-abd-jump="' . $id . '"'), "card or link jumps to $id");
 }
-ok((bool) preg_match('#<td>Archived \(\d+\)</td><td>[^<]*Strata#', $html), 'coverage table lists archived containers');
+ok((bool) preg_match('#Archived in the last set \(\d+\)</strong></td><td>[^<]*Strata#', $html), 'coverage table lists archived containers');
+ok(str_contains($html, 'Stopped but not archived (2)'), 'stop-only label with count');
+ok((bool) preg_match('#No volumes – nothing to back up \(\d+\)#u', $html), 'no-volume label with count');
 ok(!str_contains($html, 'abd-info-'), 'no pop-up pane');
 
 // ---- running check: a fake /proc, and a shell mentioning the path must not count

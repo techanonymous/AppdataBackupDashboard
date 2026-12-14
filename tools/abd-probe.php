@@ -1594,8 +1594,8 @@ function abd_coverage_panel(array $m): string
 {
     $c = $m['coverage'];
     $t = max(1, $c['total']);
-    $segs = [['archived', 'Archived', 'abd-c-ok'], ['stoponly', 'Stop only, by choice', 'abd-c-warn'], ['skipped', 'Skipped', 'abd-c-skip'],
-             ['novolume', 'No volumes', 'abd-c-none'], ['missing', 'Not in last run', 'abd-c-crit']];
+    $segs = [['archived', 'Archived', 'abd-c-ok'], ['stoponly', 'Stopped but not archived', 'abd-c-warn'], ['skipped', 'Skipped', 'abd-c-skip'],
+             ['novolume', 'No volumes', 'abd-c-none'], ['missing', 'Not in the last set', 'abd-c-crit']];
     $bar = ''; $leg = '';
     foreach ($segs as [$k, $label, $cls]) {
         $n = count($c['cat'][$k]);
@@ -1607,19 +1607,19 @@ function abd_coverage_panel(array $m): string
     if ($c['cat']['archived']) {
         $a = $c['cat']['archived'];
         natcasesort($a);
-        $rows[] = ['Archived (' . count($a) . ')', implode(', ', $a)];
+        $rows[] = ['Archived in the last set (' . count($a) . ')', implode(', ', $a), 'ok'];
     }
-    if ($c['cat']['missing']) $rows[] = ['Not in last run', implode(', ', $c['cat']['missing'])];
+    if ($c['cat']['missing']) $rows[] = ['Not in the last set (' . count($c['cat']['missing']) . ')', implode(', ', $c['cat']['missing']), 'crit'];
     if ($c['cat']['stoponly']) {
         $txt = [];
         foreach ($c['cat']['stoponly'] as $n) {
             $d = array_values(array_filter($c['stoponly_data'], fn($f) => in_array($n, $f['containers'], true)));
             $txt[] = $n . ($d ? ' (its ' . ($d[0]['size'] ? abd_bytes($d[0]['size']) . ' ' : '') . basename($d[0]['path']) . ' folder is not in any backup)' : '');
         }
-        $rows[] = ['Stop only (skipBackup)', implode(', ', $txt)];
+        $rows[] = ['Stopped but not archived (' . count($c['cat']['stoponly']) . ')', implode(', ', $txt), 'warn'];
     }
-    if ($c['cat']['skipped']) $rows[] = ['Skipped entirely', implode(', ', $c['cat']['skipped'])];
-    if ($c['cat']['novolume']) $rows[] = ['No volumes', implode(', ', $c['cat']['novolume'])];
+    if ($c['cat']['skipped']) $rows[] = ['Skipped entirely (' . count($c['cat']['skipped']) . ')', implode(', ', $c['cat']['skipped']), 'warn'];
+    if ($c['cat']['novolume']) $rows[] = ['No volumes – nothing to back up (' . count($c['cat']['novolume']) . ')', implode(', ', $c['cat']['novolume']), 'muted'];
     if ($c['groups']) {
         $g = [];
         foreach ($c['groups'] as $name => $members) $g[] = $name . ' (' . count($members) . ')';
@@ -1647,7 +1647,10 @@ function abd_coverage_panel(array $m): string
     }
     if ($c['stale_config']) $rows[] = ['Settings for removed containers', implode(', ', $c['stale_config'])];
     $tbl = '<table class="abd-t"><thead><tr><th scope="col" class="abd-w30">Group</th><th scope="col">Containers</th></tr></thead><tbody>';
-    foreach ($rows as $r) $tbl .= '<tr><td>' . abd_h($r[0]) . '</td><td>' . abd_h($r[1]) . '</td></tr>';
+    foreach ($rows as $r) {
+        $lab = isset($r[2]) ? '<strong class="abd-v-' . $r[2] . '">' . abd_h($r[0]) . '</strong>' : abd_h($r[0]);
+        $tbl .= '<tr' . (isset($r[2]) ? ' class="abd-cov-main"' : '') . '><td>' . $lab . '</td><td>' . abd_h($r[1]) . '</td></tr>';
+    }
     $tbl .= '</tbody></table>';
     $note = $c['docker'] ? '' : '<div class="abd-note">Docker is not running, so coverage is based on Appdata Backup\'s settings and the last log only.</div>';
     return abd_section('Coverage · ' . abd_h(abd_n($c['total'], 'container')), '<div class="abd-pad"><div class="abd-bar abd-bar-l">' . $bar . '</div><div class="abd-legend">' . $leg . '</div>' . $note . $tbl . '</div>', 'abd-grow', 'abd-sec-coverage');
