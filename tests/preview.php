@@ -9,6 +9,8 @@ require_once ABD_PLUGIN . '/include/view.php';
 [$env, $root] = fx_build();
 $m = abd_build_model($env);
 fx_cleanup($root);
+// Show ordinary Unraid paths instead of the temp fixture folder.
+$m = json_decode(str_replace([$root . '/appdata', $root . '/backups'], ['/mnt/user/appdata', '/mnt/user/backups/appdata'], json_encode($m, JSON_UNESCAPED_SLASHES)), true);
 // Stand-ins for the variables Unraid's themes define.
 $light = ($argv[1] ?? '') === 'light';
 $theme = '';

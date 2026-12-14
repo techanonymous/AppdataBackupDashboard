@@ -141,7 +141,7 @@ function abd_issues(array $m, array $sets, int $now): array
     // ---- coverage
     if ($cov['cat']['missing']) {
         $out[] = abd_issue('warning', 'not-backed-up', abd_n(count($cov['cat']['missing']), 'container') . ' not in the last backup',
-            abd_list_names($cov['cat']['missing']) . (count($cov['cat']['missing']) === 1 ? ' exists' : ' exist') . ' but have no archive in the newest set and are not set to skip. New containers are picked up on the next run; otherwise check their settings.');
+            abd_list_names($cov['cat']['missing']) . (count($cov['cat']['missing']) === 1 ? ' exists but has no archive in the newest set and is not' : ' exist but have no archive in the newest set and are not') . ' set to skip. New containers are picked up on the next run; otherwise check their settings.');
     }
     if ($cov['unbacked']) {
         $sz = array_sum(array_map(fn($f) => $f['size'] ?? 0, $cov['unbacked']));

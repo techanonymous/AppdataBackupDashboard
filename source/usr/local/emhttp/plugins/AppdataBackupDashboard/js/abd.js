@@ -6,6 +6,43 @@
   if (!root) return;
   var base = '/plugins/AppdataBackupDashboard/';
   var timer = null;
+  var openPane = null; // stays open across auto-refreshes
+
+  function showPane(id) {
+    openPane = id;
+    root.querySelectorAll('[data-abd-pane]').forEach(function (c) {
+      c.setAttribute('aria-expanded', c.getAttribute('data-abd-pane') === id ? 'true' : 'false');
+    });
+    root.querySelectorAll('.abd-info').forEach(function (p) {
+      p.hidden = p.id !== 'abd-info-' + id;
+    });
+  }
+
+  function jump(id) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    el.classList.remove('abd-flash');
+    void el.offsetWidth;
+    el.classList.add('abd-flash');
+  }
+
+  function activate(t) {
+    var card = t.closest('[data-abd-pane]');
+    if (card) { var id = card.getAttribute('data-abd-pane'); showPane(openPane === id ? null : id); return true; }
+    if (t.closest('[data-abd-close]')) { showPane(null); return true; }
+    var j = t.closest('[data-abd-jump]');
+    if (j) { jump(j.getAttribute('data-abd-jump')); return true; }
+    return false;
+  }
+
+  // Delegated, so it keeps working after the body is replaced on refresh.
+  root.addEventListener('click', function (e) { if (activate(e.target)) e.preventDefault(); });
+  root.addEventListener('keydown', function (e) {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-abd-pane],[data-abd-jump]')) {
+      e.preventDefault(); activate(e.target);
+    } else if (e.key === 'Escape' && openPane) { showPane(null); }
+  });
 
   function schedule(running) {
     if (timer) clearTimeout(timer);
@@ -27,6 +64,7 @@
       .then(function (res) {
         if (!res.ok) throw new Error(res.text || 'HTTP error');
         root.innerHTML = res.text;
+        if (openPane) showPane(openPane);
         bind();
         schedule(res.running);
       })

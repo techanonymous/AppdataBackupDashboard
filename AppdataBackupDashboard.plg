@@ -13,6 +13,17 @@
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="&icon;" min="7.0.0">
 
 <CHANGES>
+###2026.12.14.5###
+**Added**
+- **Clickable stat cards.** Coverage opens a details pane listing every
+  container: archived, not in the last set, stopped but not archived, and
+  no volumes. The other cards jump to their section further down.
+- Screenshots in the README.
+
+**Fixed**
+- Grammar of the "container not in the last backup" warning for a single
+  container, and the page's breadcrumb now reads Tools › Backups.
+
 ###2026.12.14.4###
 **Fixed**
 - **Text running off the page.** Unraid's own styles stop table text from
@@ -96,7 +107,7 @@ find /boot/config/plugins/&name; -maxdepth 1 -name '*.txz' ! -name abdashboard.t
 # Drop any cached model so the new code renders straight away.
 rm -f /tmp/abdashboard/model.json
 echo ""
-echo "Appdata Backup Dashboard &version; installed. Open Tools > Backup Dashboard."
+echo "Appdata Backup Dashboard &version; installed. Open Tools > Backups > Backup Dashboard."
 </INLINE>
 </FILE>
 

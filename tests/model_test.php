@@ -114,6 +114,18 @@ ok(in_array('Strata', $m['coverage']['cat']['archived'], true), 'archived from l
 foreach (['/var/log', '/var/lib/docker/containers', '/var/run/docker.sock', '/etc/localtime', '/mnt', '/dev/dri'] as $p) ok(abd_noise_path($p), "noise: $p");
 foreach (['/mnt/user/media', '/mnt/cache-warm/immich', '/var/lib/data'] as $p) ok(!abd_noise_path($p), "data: $p");
 
+// ---- clickable stat cards and the coverage pane
+[$pe, $pr] = fx_build();
+$html = abd_render_page(abd_build_model($pe));
+fx_cleanup($pr);
+ok(str_contains($html, 'data-abd-pane="coverage"'), 'coverage card opens a pane');
+ok(str_contains($html, 'id="abd-info-coverage" hidden'), 'coverage pane starts hidden');
+foreach (['abd-sec-sets', 'abd-sec-largest', 'abd-sec-dest', 'abd-sec-coverage'] as $id) {
+    ok(str_contains($html, 'id="' . $id . '"') && str_contains($html, 'data-abd-jump="' . $id . '"'), "card or link jumps to $id");
+}
+ok((bool) preg_match('#Archived in the last set</span> \(\d+\)</th><td>[^<]*Strata#', $html), 'pane lists archived containers');
+ok(str_contains($html, 'No volumes, nothing to back up'), 'pane lists containers with no volumes');
+
 // ---- running check: a fake /proc, and a shell mentioning the path must not count
 $proc = sys_get_temp_dir() . '/abd-proc-' . getmypid();
 $mk = function (int $pid, array $args) use ($proc) { @mkdir("$proc/$pid", 0777, true); file_put_contents("$proc/$pid/cmdline", implode("\0", $args) . "\0"); };
