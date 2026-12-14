@@ -46,7 +46,7 @@ function abd_render_page(array $m): string
        . '<div class="abd-meta">Data read ' . abd_h(date('j M Y, H:i', $m['generated'])) . ' (server time, ' . abd_h($m['tz']) . ')'
        . ($m['ab_version'] ? ' · Appdata Backup ' . abd_h($m['ab_version']) : '') . '</div></div>'
        . '<div class="abd-actions"><button type="button" class="abd-btn" id="abd-refresh">Refresh</button>'
-       . '<a class="abd-btn" href="/Tools/AB.Main">Open Appdata Backup</a></div></div>';
+       . '<a class="abd-btn" href="/Settings/AB.Main">Open Appdata Backup</a></div></div>';
 
     if (!$m['installed']) {
         return '<div class="abd">' . $h . abd_status_block($m) . '</div>';
