@@ -14,3 +14,6 @@ Thumbs.db
 # Local test data
 /testdata/local/
 .env
+
+# Built package (release asset, not committed)
+/releases/

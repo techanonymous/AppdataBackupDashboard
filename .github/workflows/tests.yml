@@ -1,0 +1,38 @@
+name: tests
+
+# Core PHP + bash only, no Composer. Lint everything, then run the suite.
+on:
+  push:
+  pull_request:
+  workflow_call:   # release.yml gates the release on this
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up PHP 8.2 (oldest PHP on Unraid 7.x)
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+
+      - name: Lint PHP
+        run: find source tests tools -name '*.php' -print0 | xargs -0 -r -n1 php -l
+
+      - name: Lint shell
+        run: |
+          find source tests tools build.sh -name '*.sh' -print0 | xargs -0 -r -n1 bash -n
+          find source tests tools build.sh -name '*.sh' -print0 | xargs -0 -r shellcheck -S warning
+
+      - name: Lint JS
+        run: find source -name '*.js' -print0 | xargs -0 -r -n1 node --check
+
+      - name: Run test suite
+        run: bash tests/run.sh
+
+      - name: Build package
+        run: bash build.sh ci

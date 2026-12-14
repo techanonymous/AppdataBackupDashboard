@@ -1,0 +1,71 @@
+<?xml version='1.0' standalone='yes'?>
+<!DOCTYPE PLUGIN [
+<!ENTITY name      "AppdataBackupDashboard">
+<!ENTITY author    "techanonymous">
+<!ENTITY version   "2026.12.14">
+<!ENTITY launch    "Tools/AppdataBackupDashboard">
+<!ENTITY pluginURL "https://raw.githubusercontent.com/techanonymous/AppdataBackupDashboard/main/AppdataBackupDashboard.plg">
+<!ENTITY pkgURL    "https://github.com/techanonymous/AppdataBackupDashboard/releases/download/2026.12.14/abdashboard.txz">
+<!ENTITY md5       "00000000000000000000000000000000">
+<!ENTITY icon      "abdashboard.png">
+]>
+
+<PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="&icon;" min="7.0.0">
+
+<CHANGES>
+###2026.12.14###
+First release.
+
+**Added**
+- **Backup Dashboard page** under Tools. Overall status with plain-English
+  issues and recommendations, last run, coverage, set size, sets kept and
+  destination free space at a glance.
+- **Destination and retention runway.** How full the backup share is, how
+  much space the configured retention needs, and roughly when it runs out.
+- **Last 30 days** calendar of kept sets, scheduled versus manual, and a
+  table of every set with duration, size and result.
+- **Largest containers** from the last run with archive size, backup time,
+  container downtime and change since the previous set.
+- **Coverage**: which containers are archived, stop-only, skipped or have no
+  volumes, appdata folders no container mounts, and external data left out.
+- **Verification**: archive verification settings, checksums per set, and an
+  optional on-demand check of the newest set against its checksums.sha256.
+- **Dashboard tile** (Unraid 7.2+) with the status, last run and top issues.
+
+**Notes**
+- Strictly read-only towards Appdata Backup. It reads config.json,
+  status.json, the cron file, each set's backup.log and the destination
+  folder, and runs docker ps / docker inspect. The only files it writes are
+  its own cache in /tmp/abdashboard.
+- Folder sizes come from a background du at idle priority, at most every
+  six hours.
+</CHANGES>
+
+<FILE Name="/boot/config/plugins/&name;/abdashboard.txz">
+<URL>&pkgURL;</URL>
+<MD5>&md5;</MD5>
+</FILE>
+
+<FILE Run="/bin/bash">
+<INLINE>
+rm -rf /usr/local/emhttp/plugins/&name;
+tar -xJf /boot/config/plugins/&name;/abdashboard.txz -C /
+chmod +x /usr/local/emhttp/plugins/&name;/scripts/*.sh
+# Old packages from earlier versions are not needed once unpacked.
+find /boot/config/plugins/&name; -maxdepth 1 -name '*.txz' ! -name abdashboard.txz -delete
+# Drop any cached model so the new code renders straight away.
+rm -f /tmp/abdashboard/model.json
+echo ""
+echo "Appdata Backup Dashboard &version; installed. Open Tools > Backup Dashboard."
+</INLINE>
+</FILE>
+
+<FILE Run="/bin/bash" Method="remove">
+<INLINE>
+rm -rf /usr/local/emhttp/plugins/&name;
+rm -rf /tmp/abdashboard
+rm -rf /boot/config/plugins/&name;
+echo "Appdata Backup Dashboard removed. Appdata Backup and its backups were not touched."
+</INLINE>
+</FILE>
+</PLUGIN>

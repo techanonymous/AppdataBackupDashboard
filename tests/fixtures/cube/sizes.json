@@ -1,0 +1,21 @@
+{
+ "generated": 1797200000,
+ "took": 95,
+ "folders": {
+  "@APPDATA@/arkive": 21900000000,
+  "@APPDATA@/glances": 1000,
+  "@APPDATA@/strata": 188200000000,
+  "@APPDATA@/dawarich": 73100000000,
+  "@APPDATA@/dawarich/photon": 62000000000,
+  "@APPDATA@/dawarich/db": 400000000,
+  "@APPDATA@/immich": 15200000000,
+  "@APPDATA@/immich/postgres": 5100000000,
+  "@APPDATA@/linkwarden": 11900000000,
+  "@APPDATA@/postgresql18-linkwarden": 200000000,
+  "@APPDATA@/postgresql18-rreading_glasses": 50000000,
+  "@APPDATA@/apprise-api": 10000,
+  "@APPDATA@/newapp": 300000000,
+  "@APPDATA@/claude-code": 400000000,
+  "@APPDATA@/model-trials": 100000000
+ }
+}
