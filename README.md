@@ -2,13 +2,25 @@
 
 A read-only Unraid plugin that shows how your **Appdata Backup** backups are
 doing: what's wrong, what's covered, how big the sets are, and when the backup
-share will fill up. It adds a page under **Tools › Backup Dashboard** and a
+share will fill up. It adds a page under **Tools › Backups › Backup Dashboard** and a
 tile on the Unraid **Dashboard** (7.2+).
 
 It is a separate plugin. It never changes Appdata Backup's settings or touches
 your backups; it only reads them.
 
 ![icon](icon.png)
+
+## Screenshots
+
+The screenshots use the test data in `tests/fixtures`, not a live server.
+
+![Backup Dashboard, top of the page](docs/screenshots/overview-light.png)
+
+| Dashboard tile, light theme | Dashboard tile, dark theme |
+| --- | --- |
+| ![Tile, light](docs/screenshots/tile-light.png) | ![Tile, dark](docs/screenshots/tile-dark.png) |
+
+Full page: [light theme](docs/screenshots/page-light.png) · [dark theme](docs/screenshots/page-dark.png)
 
 ## What it shows
 
@@ -42,7 +54,7 @@ In Unraid go to **Plugins › Install Plugin**, paste
 https://raw.githubusercontent.com/techanonymous/AppdataBackupDashboard/main/AppdataBackupDashboard.plg
 ```
 
-and click **Install**. Then open **Tools › Backup Dashboard**. Unraid checks
+and click **Install**. Then open **Tools › Backups › Backup Dashboard**. Unraid checks
 this repository for updates like any other plugin.
 
 Requires Unraid 7.0 or later and the Appdata Backup plugin (tested with
