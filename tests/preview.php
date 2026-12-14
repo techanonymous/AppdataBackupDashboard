@@ -9,10 +9,13 @@ require_once ABD_PLUGIN . '/include/view.php';
 [$env, $root] = fx_build();
 $m = abd_build_model($env);
 fx_cleanup($root);
-$theme = ($argv[1] ?? '') === 'light' ? 'abd-light' : 'abd-dark';
-$bg = $theme === 'abd-light' ? '#f2f2f2' : '#121212';
+// Stand-ins for the variables Unraid's themes define.
+$light = ($argv[1] ?? '') === 'light';
+$theme = '';
+$bg = $light ? '#f2f2f2' : '#121212';
+$vars = $light ? '--text-color:#1c1c1c;--border-color:#d8d8d8' : '--text-color:#f2f2f2;--border-color:#2f2f2f';
 $css = file_get_contents(ABD_PLUGIN . '/css/abd.css');
-echo "<!doctype html><html><head><meta charset=utf-8><title>Backup Dashboard preview</title><style>body{margin:0;background:$bg;font-family:'Open Sans',Arial,sans-serif}"
+echo "<!doctype html><html><head><meta charset=utf-8><title>Backup Dashboard preview</title><style>body{margin:0;background:$bg;$vars;color:var(--text-color);font-family:'Open Sans',Arial,sans-serif}"
    . ".wrap{max-width:1360px;margin:0 auto;padding:20px 24px} $css</style></head><body><div class=wrap><div id=abd-root class=$theme>"
-   . abd_render_page($m) . "</div><h3 style='color:#888'>Dashboard tile</h3><table style='width:420px;background:" . ($theme === 'abd-light' ? '#fff' : '#1c1c1c') . "'><tbody class='abd-tile $theme'><tr><td style='padding:12px'>"
+   . abd_render_page($m) . "</div><h3 style='color:#888'>Dashboard tile</h3><table style='width:420px;background:" . ($light ? '#fff' : '#1c1c1c') . "'><tbody class='abd-tile $theme'><tr><td style='padding:12px'>"
    . abd_render_tile_body($m) . "</td></tr></tbody></table></div></body></html>";

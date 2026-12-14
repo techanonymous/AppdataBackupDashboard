@@ -1,28 +1,37 @@
 /* Appdata Backup Dashboard. Everything is scoped under .abd / .abd-tile so it
-   cannot leak into the rest of the webGui. Two palettes: the dark one is the
-   approved mock-up; the light one is used with Unraid's white/azure themes. */
+   cannot leak into the rest of the webGui.
 
-.abd-dark, .abd-tile.abd-dark {
-  --abd-bg: transparent; --abd-panel: #1e1e1e; --abd-panel-h: #262626; --abd-border: #2e2e2e;
-  --abd-line: #2c2c2c; --abd-zebra: #1a1a1a; --abd-th: #232323; --abd-text: #e4e4e4; --abd-strong: #fff;
-  --abd-muted: #b8b8b8; --abd-faint: #9c9c9c; --abd-btn: #2a2a2a;
-  --abd-ok: #6fd06f; --abd-warn: #f0b323; --abd-warn-t: #ffb27a; --abd-crit: #ff7b6e; --abd-info: #8fb8ff;
-  --abd-s-warn-bg: #2a1d12; --abd-s-warn-bd: #6b3b17; --abd-s-warn-t: #f0d9c8;
-  --abd-s-crit-bg: #2a1715; --abd-s-crit-bd: #6b2a24; --abd-s-crit-t: #f3d2cc;
-  --abd-s-ok-bg: #142414; --abd-s-ok-bd: #2d5a2e; --abd-s-ok-t: #d3ecd3;
-  --abd-sched: #3c9a3f; --abd-manual: #3a78c4; --abd-none: #2a2a2a; --abd-none-bd: #6b2a24;
-  --abd-other: #8a8a8a; --abd-backup: #ff8c2f; --abd-free: #333; --abd-grey: #5a5a5a;
-}
-.abd-light, .abd-tile.abd-light {
-  --abd-bg: transparent; --abd-panel: #fff; --abd-panel-h: #f2f2f2; --abd-border: #dcdcdc;
-  --abd-line: #e6e6e6; --abd-zebra: #fafafa; --abd-th: #f5f5f5; --abd-text: #222; --abd-strong: #000;
-  --abd-muted: #555; --abd-faint: #6a6a6a; --abd-btn: #ececec;
-  --abd-ok: #1e7b21; --abd-warn: #8a5a00; --abd-warn-t: #8a4a10; --abd-crit: #b3261e; --abd-info: #1f5aa6;
-  --abd-s-warn-bg: #fff4e5; --abd-s-warn-bd: #f0c48a; --abd-s-warn-t: #4a3420;
-  --abd-s-crit-bg: #fdecea; --abd-s-crit-bd: #f0a8a0; --abd-s-crit-t: #4a1f1a;
-  --abd-s-ok-bg: #edf7ed; --abd-s-ok-bd: #a8d5a9; --abd-s-ok-t: #1f3a20;
-  --abd-sched: #3c9a3f; --abd-manual: #3a78c4; --abd-none: #f0f0f0; --abd-none-bd: #e0a8a0;
-  --abd-other: #a8a8a8; --abd-backup: #f07b1f; --abd-free: #e4e4e4; --abd-grey: #9a9a9a;
+   Colours come from Unraid's own theme variables (--text-color,
+   --border-color, present on white, black, gray and azure), with the
+   approved dark mock-up's values as fallbacks. Tints are color-mix()es with
+   transparent and accents are mixed toward the text colour, so the same rules
+   read correctly on a light page and a dark one without guessing the theme. */
+
+.abd, .abd-tile {
+  --abd-fg: var(--text-color, currentColor);
+  --abd-text: var(--abd-fg);
+  --abd-strong: var(--abd-fg);
+  --abd-muted: color-mix(in srgb, var(--abd-fg) 72%, transparent);
+  --abd-faint: color-mix(in srgb, var(--abd-fg) 60%, transparent);
+  --abd-border: var(--border-color, color-mix(in srgb, var(--abd-fg) 16%, transparent));
+  --abd-line: color-mix(in srgb, var(--abd-fg) 11%, transparent);
+  --abd-panel: color-mix(in srgb, var(--abd-fg) 4%, transparent);
+  --abd-panel-h: color-mix(in srgb, var(--abd-fg) 8%, transparent);
+  --abd-th: color-mix(in srgb, var(--abd-fg) 6%, transparent);
+  --abd-zebra: color-mix(in srgb, var(--abd-fg) 2.5%, transparent);
+  --abd-btn: color-mix(in srgb, var(--abd-fg) 9%, transparent);
+  /* accents: mixed toward the text colour, so lighter on dark, darker on light */
+  --abd-ok: color-mix(in srgb, #3fb950 65%, var(--abd-fg));
+  --abd-warn-t: color-mix(in srgb, #e8890c 70%, var(--abd-fg));
+  --abd-crit: color-mix(in srgb, #e5484d 72%, var(--abd-fg));
+  --abd-info: color-mix(in srgb, #3a78c4 70%, var(--abd-fg));
+  --abd-s-warn-bg: color-mix(in srgb, #f0b323 14%, transparent); --abd-s-warn-bd: color-mix(in srgb, #e8890c 50%, transparent); --abd-s-warn-t: var(--abd-fg);
+  --abd-s-crit-bg: color-mix(in srgb, #e5484d 13%, transparent); --abd-s-crit-bd: color-mix(in srgb, #e5484d 50%, transparent); --abd-s-crit-t: var(--abd-fg);
+  --abd-s-ok-bg: color-mix(in srgb, #3fb950 12%, transparent); --abd-s-ok-bd: color-mix(in srgb, #3fb950 45%, transparent); --abd-s-ok-t: var(--abd-fg);
+  --abd-sched: #3c9a3f; --abd-manual: #3a78c4;
+  --abd-none: color-mix(in srgb, var(--abd-fg) 6%, transparent); --abd-none-bd: color-mix(in srgb, #e5484d 45%, transparent);
+  --abd-other: color-mix(in srgb, var(--abd-fg) 45%, transparent); --abd-backup: #f07b1f;
+  --abd-free: color-mix(in srgb, var(--abd-fg) 12%, transparent); --abd-grey: color-mix(in srgb, var(--abd-fg) 40%, transparent);
 }
 
 .abd { color: var(--abd-text); font-size: 14px; display: flex; flex-direction: column; gap: 20px; padding: 4px 0 32px; }
@@ -135,13 +144,14 @@
 
 /* ---- Dashboard tile */
 .abd-tile .abd-pill { display: inline-flex; align-items: center; padding: 3px 11px; border-radius: 20px; font-size: 10px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent); }
-.abd-tile .abd-tile-sum { font-size: 13px; line-height: 1.45; margin: 0 0 8px; padding: 8px 10px; border-left: 0; }
-.abd-tile .abd-lvl-warning.abd-tile-sum { background: var(--abd-s-warn-bg); color: var(--abd-s-warn-t); }
-.abd-tile .abd-lvl-critical.abd-tile-sum { background: var(--abd-s-crit-bg); color: var(--abd-s-crit-t); }
-.abd-tile .abd-lvl-ok.abd-tile-sum { background: var(--abd-s-ok-bg); color: var(--abd-s-ok-t); }
-.abd-tile .abd-tile-row { color: var(--abd-text); margin: 3px 0; font-size: 12px; display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px dashed var(--abd-border); padding-bottom: 2px; }
-.abd-tile .abd-tile-row span { font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; }
-.abd-tile .abd-tile-issues { list-style: none; margin: 8px 0 0; padding: 0; font-size: 12px; }
+.abd-tile .abd-tile-sum { font-size: 13px; line-height: 1.45; margin: 0 0 8px; padding: 8px 10px; border: 1px solid var(--abd-border); color: var(--abd-fg); white-space: normal; overflow-wrap: anywhere; }
+.abd-tile .abd-lvl-warning.abd-tile-sum { background: var(--abd-s-warn-bg); border-color: var(--abd-s-warn-bd); }
+.abd-tile .abd-lvl-critical.abd-tile-sum { background: var(--abd-s-crit-bg); border-color: var(--abd-s-crit-bd); }
+.abd-tile .abd-lvl-ok.abd-tile-sum { background: var(--abd-s-ok-bg); border-color: var(--abd-s-ok-bd); }
+/* white-space: Unraid's tile cells don't wrap by default */
+.abd-tile .abd-tile-row { white-space: normal; color: var(--abd-fg); opacity: 1; margin: 3px 0; font-size: 12px; display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px dashed var(--abd-border); padding-bottom: 2px; }
+.abd-tile .abd-tile-row span { color: var(--abd-fg); font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+.abd-tile .abd-tile-issues { color: var(--abd-fg); white-space: normal; list-style: none; margin: 8px 0 0; padding: 0; font-size: 12px; }
 .abd-tile .abd-tile-issues li { margin: 4px 0; }
 .abd-tile .abd-sev { font-size: 9px; padding: 2px 5px; margin-right: 4px; }
 .abd-tile .abd-sev-critical { color: #ffd3ce; background: #7a2a22; }

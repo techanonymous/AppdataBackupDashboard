@@ -9,7 +9,11 @@
 
   function schedule(running) {
     if (timer) clearTimeout(timer);
-    timer = setTimeout(function () { load(false); }, running ? 20000 : 300000);
+    // Only while the tab is visible: a hidden tab never polls.
+    timer = setTimeout(function () {
+      if (document.hidden) { schedule(running); return; }
+      load(false);
+    }, running ? 60000 : 600000);
   }
 
   function load(force) {

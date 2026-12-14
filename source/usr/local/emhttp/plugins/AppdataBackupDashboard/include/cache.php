@@ -31,7 +31,7 @@ function abd_get_model(bool $force = false, bool $allowStale = false): ?array
     $file = ABD_CACHE . '/model.json';
     $c = (!$force && is_file($file)) ? abd_read_json($file) : null;
     if ($c && isset($c['model'])) {
-        $maxAge = !empty($c['model']['running']) ? 20 : 300;
+        $maxAge = !empty($c['model']['running']) ? 60 : 600;
         $fresh = ($c['sig'] ?? '') === abd_signature() && time() - (int) ($c['model']['generated'] ?? 0) < $maxAge;
         if ($fresh) return $c['model'];
         if ($allowStale) { abd_refresh_in_background(); return $c['model']; }
@@ -62,7 +62,9 @@ function abd_refresh_in_background(): void
     if (!is_dir(ABD_CACHE)) @mkdir(ABD_CACHE, 0755, true);
     @touch($lock);
     $script = dirname(__DIR__) . '/scripts/refresh_model.php';
-    @exec('nohup php ' . escapeshellarg($script) . ' >/dev/null 2>&1 &');
+    // Idle priority: a build stats every file in every set (slow over shfs)
+    // and asks Docker about every container.
+    @exec('nohup nice -n 19 ionice -c 3 php ' . escapeshellarg($script) . ' >/dev/null 2>&1 &');
 }
 
 /** Light or dark palette, from Unraid's display settings. */
