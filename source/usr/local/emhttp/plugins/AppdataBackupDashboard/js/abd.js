@@ -6,6 +6,7 @@
   if (!root) return;
   var base = '/plugins/AppdataBackupDashboard/';
   var timer = null;
+  var staleTries = 0;
 
   function jump(id) {
     var el = document.getElementById(id);
@@ -22,8 +23,74 @@
     return false;
   }
 
+  // Sortable tables. The Largest containers list is split into the first 15
+  // rows and a "Show the other N" table; both are sorted as one list and then
+  // refilled, 15 and the rest. Pinned rows (the flash zip) stay at the bottom.
+  // The choice survives the timed refresh, which replaces the page body.
+  var sortState = null;   // { col: n, dir: 'asc' | 'desc' }
+
+  function cellVal(tr, col, type) {
+    var td = tr.children[col];
+    var v = td ? td.getAttribute('data-v') : null;
+    if (v === null || v === '') return null;
+    return type === 'num' ? parseFloat(v) : v;
+  }
+
+  function applySort(col, dir) {
+    var main = root.querySelector('table[data-abd-sort="main"]');
+    if (!main) return;
+    var rest = root.querySelector('table[data-abd-sort="rest"]');
+    var th = main.tHead.rows[0].cells[col];
+    if (!th) return;
+    var type = th.getAttribute('data-sort');
+    var mainBody = main.tBodies[0];
+    var restBody = rest ? rest.tBodies[0] : null;
+    var keep = mainBody.rows.length;
+    var pinned = [], rows = [];
+    [mainBody, restBody].forEach(function (b) {
+      if (!b) return;
+      Array.prototype.slice.call(b.rows).forEach(function (r) { (r.classList.contains('abd-pin') ? pinned : rows).push(r); });
+    });
+    keep -= pinned.length;
+    var sign = dir === 'asc' ? 1 : -1;
+    rows.forEach(function (r, i) { r._abdIdx = i; });
+    rows.sort(function (a, b) {
+      var x = cellVal(a, col, type), y = cellVal(b, col, type);
+      if (x === null && y === null) return a._abdIdx - b._abdIdx;
+      if (x === null) return 1;   // blanks last either way
+      if (y === null) return -1;
+      var c = type === 'num' ? x - y : x.localeCompare(y, undefined, { numeric: true });
+      return c !== 0 ? sign * c : a._abdIdx - b._abdIdx;
+    });
+    rows.forEach(function (r, i) { (i < keep || !restBody ? mainBody : restBody).appendChild(r); });
+    pinned.forEach(function (r) { mainBody.appendChild(r); });
+    [main, rest].forEach(function (t) {
+      if (!t) return;
+      Array.prototype.forEach.call(t.tHead.rows[0].cells, function (h, i) {
+        var ind = h.querySelector('.abd-sortind');
+        if (i === col) { h.setAttribute('aria-sort', dir === 'asc' ? 'ascending' : 'descending'); if (ind) ind.textContent = dir === 'asc' ? '▲' : '▼'; }
+        else { h.removeAttribute('aria-sort'); if (ind) ind.textContent = ''; }
+      });
+    });
+    sortState = { col: col, dir: dir };
+  }
+
+  function sortClick(btn) {
+    var th = btn.closest('th');
+    var col = th.cellIndex;
+    var cur = th.getAttribute('aria-sort');
+    // First click: biggest / longest / A-Z first. Next click flips it.
+    var dir = cur === 'descending' ? 'asc' : cur === 'ascending' ? 'desc'
+      : (th.getAttribute('data-sort') === 'num' ? 'desc' : 'asc');
+    applySort(col, dir);
+  }
+
   // Delegated, so it keeps working after the body is replaced on refresh.
-  root.addEventListener('click', function (e) { if (activate(e.target)) e.preventDefault(); });
+  root.addEventListener('click', function (e) {
+    var sb = e.target.closest('.abd-sortbtn');
+    if (sb && root.contains(sb)) { e.preventDefault(); sortClick(sb); return; }
+    if (activate(e.target)) e.preventDefault();
+  });
   root.addEventListener('keydown', function (e) {
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-abd-jump]')) {
       e.preventDefault(); activate(e.target);
@@ -45,13 +112,17 @@
     fetch(base + 'data.php?view=page' + (force ? '&refresh=1' : ''), { credentials: 'same-origin', cache: 'no-store' })
       .then(function (r) {
         var running = r.headers.get('X-ABD-Running') === '1';
-        return r.text().then(function (t) { return { ok: r.ok, text: t, running: running }; });
+        var stale = r.headers.get('X-ABD-Stale') === '1';
+        return r.text().then(function (t) { return { ok: r.ok, text: t, running: running, stale: stale }; });
       })
       .then(function (res) {
         if (!res.ok) throw new Error(res.text || 'HTTP error');
         root.innerHTML = res.text;
         bind();
-        schedule(res.running);
+        if (sortState) applySort(sortState.col, sortState.dir);
+        // A stale answer means a rebuild has just started: look again soon.
+        if (res.stale && staleTries < 6) { staleTries++; if (timer) clearTimeout(timer); timer = setTimeout(function () { load(false); }, 15000); }
+        else { staleTries = 0; schedule(res.running); }
       })
       .catch(function (e) {
         var b = document.getElementById('abd-refresh');

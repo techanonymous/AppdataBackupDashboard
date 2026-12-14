@@ -134,6 +134,8 @@ function abd_build_model(array $env): array
     }
     $m['last_good'] = $lastGood ? ['name' => $lastGood['name'], 'ts' => $lastGood['ts'], 'end' => $lastGood['end']] : null;
 
+    $m['updates'] = abd_updates($sets, $env['docker'] ?? null);
+
     // ------------------------------------------------------- destination
     $disk = array_key_exists('disk', $env) ? $env['disk'] : ($dest !== '' ? abd_disk($dest) : null);
     $root = $dest !== '' ? abd_scan_dest_root($dest) : ['files' => [], 'dirs' => [], 'total' => 0.0];
@@ -204,6 +206,49 @@ function abd_config_summary(array $c): array
         'scripts' => count(array_filter([$c['preRunScript'] ?? '', $c['preBackupScript'] ?? '',
             $c['postBackupScript'] ?? '', $c['postRunScript'] ?? ''], fn($v) => $v !== '')),
     ];
+}
+
+/**
+ * Container updates Appdata Backup installed after each container's backup.
+ * Read from the logs: "Auto-Update for 'X' is enabled and update is available"
+ * plans one, "'X' updated." confirms it. The set a container was updated in
+ * holds its appdata from before the update, so it is the roll-back point.
+ */
+function abd_updates(array $sets, ?array $docker): array
+{
+    $runs = [];
+    foreach ($sets as $i => $s) {
+        $log = $s['log'] ?? null;
+        if (!$log) continue;
+        $planned = array_values(array_unique($log['updates_planned'] ?? []));
+        $updated = array_values(array_unique($log['updated'] ?? []));
+        $runs[] = [
+            'name' => $s['name'], 'ts' => (int) ($s['start'] ?? $s['ts']), 'newest' => $i === 0, 'done' => (bool) $log['done'],
+            'checked' => count(array_unique($log['updates_checked'] ?? [])),
+            'planned' => $planned, 'updated' => $updated,
+            // Planned but never confirmed. Only meaningful once the run has finished.
+            'missed' => $log['done'] ? array_values(array_diff($planned, $updated)) : [],
+        ];
+    }
+    $freq = [];
+    foreach ($runs as $r) foreach ($r['updated'] as $n) $freq[$n] = ($freq[$n] ?? 0) + 1;
+    arsort($freq);
+
+    $latest = [];
+    $first = $runs[0] ?? null;
+    if ($first && $first['newest']) {
+        $lc = $sets[0]['log']['containers'] ?? [];
+        foreach (array_unique(array_merge($first['planned'], $first['updated'])) as $n) {
+            $c = $lc[$n] ?? [];
+            $latest[] = [
+                'name' => $n, 'image' => $docker[$n]['image'] ?? null,
+                'updated' => in_array($n, $first['updated'], true), 'at' => $c['updated_at'] ?? null,
+                'start_ok' => $c['start_ok'] ?? null, 'downtime' => $c['downtime'] ?? null,
+            ];
+        }
+        usort($latest, fn($a, $b) => [$a['updated'], $a['at'] ?? PHP_INT_MAX] <=> [$b['updated'], $b['at'] ?? PHP_INT_MAX]);
+    }
+    return ['runs' => array_slice($runs, 0, 30), 'freq' => $freq, 'latest' => $latest, 'latest_run' => ($first && $first['newest']) ? $first : null];
 }
 
 /** Per-container figures for the newest set, largest archive first. */

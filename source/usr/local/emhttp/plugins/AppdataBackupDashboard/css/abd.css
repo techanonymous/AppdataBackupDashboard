@@ -176,3 +176,16 @@
 .abd-flash { animation: abd-flash 1.2s ease-out 1; }
 @keyframes abd-flash { from { box-shadow: 0 0 0 3px var(--abd-fg); } to { box-shadow: 0 0 0 3px transparent; } }
 .abd-kpi-more { font-size: 13px; line-height: 1; }
+
+/* Sortable headings (Largest containers). The button fills the cell so the
+   whole heading is the click target and keeps Unraid's button styles out. */
+.abd-t th[data-sort] { padding: 0; }
+.abd .abd-sortbtn { all: unset; box-sizing: border-box; display: block; width: 100%; padding: 8px 10px; cursor: pointer; font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; text-align: inherit; }
+.abd .abd-sortbtn:hover { color: var(--abd-text); }
+.abd .abd-sortbtn:focus-visible { outline: 2px solid var(--abd-accent, currentColor); outline-offset: -2px; }
+.abd-sortind { display: inline-block; min-width: 1em; margin-left: 3px; font-size: 9px; }
+.abd-t th[aria-sort] { color: var(--abd-text); }
+
+/* Container updates section */
+.abd-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; color: var(--abd-muted) !important; }
+.abd .abd-sub { margin: 6px 0 0; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--abd-muted); }

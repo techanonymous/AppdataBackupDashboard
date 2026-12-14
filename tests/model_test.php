@@ -38,6 +38,26 @@ ok(!isset($m['coverage']['external']['/var/run/docker.sock']), 'docker.sock filt
 eq($m['latest']['rows'][0]['name'], 'Strata', 'largest first');
 eq($m['latest']['rows'][0]['appdata'], 188.2e9, 'appdata size from du cache');
 eq($m['verification']['checksum_lines'], 12, 'checksum lines');
+
+// ---- container updates (Arkive was updated in the 14 Dec fixture run)
+$ur = $m['updates']['latest_run'];
+eq($ur['updated'], ['Arkive'], 'updated containers');
+eq($ur['missed'], [], 'nothing missed');
+eq($m['updates']['latest'][0]['name'], 'Arkive', 'latest update row');
+ok($m['updates']['latest'][0]['at'] !== null, 'install time parsed');
+ok(!isset(keys($m)['update-missed']), 'no missed-update issue');
+$page = abd_render_page($m);
+ok(str_contains($page, 'id="abd-sec-updates"'), 'updates section rendered');
+ok(str_contains($page, 'data-abd-jump="abd-sec-updates"'), 'updates card links to section');
+ok((bool) preg_match('/Largest containers · \d{1,2} Dec run/', $page), 'largest-containers heading names the run');
+eq(substr_count($page, 'class="abd-sortbtn"') % 7, 0, 'all 7 headings sortable in each table');
+ok(substr_count($page, 'class="abd-sortbtn"') >= 7, 'sort buttons present');
+ok(str_contains($page, 'aria-sort="descending"'), 'archive column marked as current sort');
+// planned but never confirmed -> warning
+$m2 = $m;
+$m2['updates']['latest_run']['missed'] = ['sonarr'];
+$k2 = array_column(abd_issues($m2, [], time()), 'sev', 'key');
+eq($k2['update-missed'] ?? null, 'warning', 'missed update warns');
 eq($m['runway']['target'], 30, 'retention target 30 sets');
 eq($m['runway']['fits'], true, 'fits with fixture sizes');
 eq(count($m['days']), 30, '30 calendar days');
