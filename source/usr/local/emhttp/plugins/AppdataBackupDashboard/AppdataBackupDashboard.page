@@ -1,4 +1,6 @@
-Menu="Tools"
+Menu="ABDBackups"
+Type="xmenu"
+Tabs="false"
 Title="Backup Dashboard"
 Icon="abdashboard.png"
 Tag="archive"

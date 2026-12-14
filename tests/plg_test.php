@@ -9,7 +9,7 @@ ok(str_contains($raw, '###' . $v[1] . '###'), 'CHANGES block for the current ver
 preg_match('/ENTITY pkgURL\s+"([^"]+)"/', $raw, $u);
 ok(str_contains($u[1], '/download/' . $v[1] . '/abdashboard.txz'), 'pkgURL carries the version');
 ok(!preg_match('/\s/', (string) $x['name']), 'plugin name has no spaces (Unraid builds element ids from it)');
-foreach (['AppdataBackupDashboard.page', 'AppdataBackupDashboard_Tile.page', 'abdashboard.png', 'README.md'] as $f) {
+foreach (['AppdataBackupDashboard.page', 'AppdataBackupDashboard_Tile.page', 'ABDBackups.page', 'abdashboard.png', 'README.md'] as $f) {
     ok(is_file(dirname(__DIR__) . "/source/usr/local/emhttp/plugins/AppdataBackupDashboard/$f"), "$f shipped");
 }
 done();
