@@ -6,7 +6,7 @@
 <!ENTITY launch    "Tools/AppdataBackupDashboard">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/techanonymous/AppdataBackupDashboard/main/AppdataBackupDashboard.plg">
 <!ENTITY pkgURL    "https://github.com/techanonymous/AppdataBackupDashboard/releases/download/2026.12.14/abdashboard.txz">
-<!ENTITY md5       "00000000000000000000000000000000">
+<!ENTITY md5       "95f108334ea027f67794a6a2fa89a654">
 <!ENTITY icon      "abdashboard.png">
 ]>
 
