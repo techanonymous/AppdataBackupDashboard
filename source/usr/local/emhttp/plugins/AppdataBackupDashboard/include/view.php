@@ -8,20 +8,11 @@ require_once __DIR__ . '/lib.php';
 
 const ABD_SEV_LABEL = ['critical' => 'Critical', 'warning' => 'Warning', 'info' => 'Info'];
 
-/**
- * A stat card. $target makes it clickable: "pane:<id>" opens the info pane
- * abd-info-<id> under the cards, "#<id>" jumps to that section of the page.
- */
+/** A stat card. $target ("#<id>") makes it jump to that section of the page. */
 function abd_card(string $label, string $value, string $sub, string $tone = '', string $target = ''): string
 {
-    $attr = '';
-    if (str_starts_with($target, 'pane:')) {
-        $id = substr($target, 5);
-        $attr = ' role="button" tabindex="0" aria-expanded="false" aria-controls="abd-info-' . abd_h($id) . '" data-abd-pane="' . abd_h($id) . '" title="Show details"';
-    } elseif ($target !== '') {
-        $attr = ' role="link" tabindex="0" data-abd-jump="' . abd_h(ltrim($target, '#')) . '" title="Go to the details below"';
-    }
-    $more = $target !== '' ? '<span class="abd-kpi-more" aria-hidden="true">' . (str_starts_with($target, 'pane:') ? '▾' : '↓') . '</span>' : '';
+    $attr = $target !== '' ? ' role="link" tabindex="0" data-abd-jump="' . abd_h(ltrim($target, '#')) . '" title="Go to the details below"' : '';
+    $more = $target !== '' ? '<span class="abd-kpi-more" aria-hidden="true">↓</span>' : '';
     return '<div class="abd-kpi' . ($tone ? " abd-tone-$tone" : '') . ($target !== '' ? ' abd-kpi-click' : '') . '"' . $attr . '><div class="abd-kpi-l">' . abd_h($label)
         . $more . '</div><div class="abd-kpi-v">' . $value . '</div><div class="abd-kpi-s">' . $sub . '</div></div>';
 }
@@ -31,31 +22,6 @@ function abd_section(string $title, string $body, string $class = '', string $id
     return '<section class="abd-panel ' . $class . '"' . ($id !== '' ? ' id="' . abd_h($id) . '"' : '') . '><h2>' . $title . '</h2>' . $body . '</section>';
 }
 
-/** Info pane listing every container by coverage group (opened from the Coverage card). */
-function abd_coverage_pane(array $m): string
-{
-    $c = $m['coverage'];
-    $groups = [
-        'archived' => ['Archived in the last set', 'ok'],
-        'missing'  => ['Not in the last set', 'crit'],
-        'stoponly' => ['Stopped but not archived (skipBackup)', 'warn'],
-        'skipped'  => ['Skipped entirely', 'warn'],
-        'novolume' => ['No volumes, nothing to back up', 'muted'],
-    ];
-    $rows = '';
-    foreach ($groups as $k => [$label, $tone]) {
-        $names = $c['cat'][$k] ?? [];
-        if (!$names) continue;
-        natcasesort($names);
-        $rows .= '<tr><th scope="row" class="abd-w30"><span class="abd-v-' . $tone . '">' . abd_h($label) . '</span> (' . count($names) . ')</th><td>'
-            . abd_h(implode(', ', $names)) . '</td></tr>';
-    }
-    if ($rows === '') $rows = '<tr><td colspan="2">No containers found.</td></tr>';
-    return '<div class="abd-info abd-panel" id="abd-info-coverage" hidden><h2>Coverage details<button type="button" class="abd-info-x" data-abd-close aria-label="Close">×</button></h2>'
-        . '<table class="abd-t"><tbody>' . $rows . '</tbody></table>'
-        . '<div class="abd-note abd-pad-x">Containers count as archived when the newest set holds their archive. '
-        . 'Exclusions, groups and data outside appdata are in the <a href="#abd-sec-coverage" data-abd-jump="abd-sec-coverage">Coverage</a> section below.</div></div>';
-}
 
 function abd_icon(string $level): string
 {
@@ -138,7 +104,7 @@ function abd_kpis(array $m): string
     $arch = count($cov['cat']['archived']);
     $needs = $cov['total'] - count($cov['cat']['novolume']);
     $out .= abd_card('Coverage', abd_h("$arch / $needs"), 'containers with data archived<br>'
-        . abd_h('+' . count($cov['cat']['novolume']) . ' with no volumes to back up'), $cov['cat']['missing'] ? 'warn' : '', 'pane:coverage');
+        . abd_h('+' . count($cov['cat']['novolume']) . ' with no volumes to back up'), $cov['cat']['missing'] ? 'warn' : '', '#abd-sec-coverage');
     // Last set size
     if ($l) {
         $d = $l['prev_size'] !== null ? abd_delta($l['size'] - $l['prev_size']) . ' vs ' . date('j M', (int) $l['prev_ts']) : 'first set';
@@ -156,7 +122,7 @@ function abd_kpis(array $m): string
         if (!empty($rw['known']) && $rw['sets_left'] !== null) $sub .= '<br>' . abd_h('≈ ' . $rw['sets_left'] . ' more ' . ($rw['per_day'] && abs($rw['per_day'] - 1) < 0.01 ? 'nightly ' : '') . 'sets');
         $out .= abd_card('Destination free', '<span class="' . ($tone === 'crit' ? 'abd-v-crit' : '') . '">' . abd_h(abd_bytes($dest['disk']['free'])) . '</span>', $sub, $tone, '#abd-sec-dest');
     }
-    return '<section class="abd-kpis">' . $out . '</section>' . abd_coverage_pane($m);
+    return '<section class="abd-kpis">' . $out . '</section>';
 }
 
 function abd_issues_panel(array $m): string
@@ -341,6 +307,11 @@ function abd_coverage_panel(array $m): string
         $leg .= '<span><i class="abd-sw ' . $cls . '"></i> ' . abd_h("$label $n") . '</span>';
     }
     $rows = [];
+    if ($c['cat']['archived']) {
+        $a = $c['cat']['archived'];
+        natcasesort($a);
+        $rows[] = ['Archived (' . count($a) . ')', implode(', ', $a)];
+    }
     if ($c['cat']['missing']) $rows[] = ['Not in last run', implode(', ', $c['cat']['missing'])];
     if ($c['cat']['stoponly']) {
         $txt = [];

@@ -13,6 +13,12 @@
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="&icon;" min="7.0.0">
 
 <CHANGES>
+###2026.12.14.6###
+**Changed**
+- **Coverage card** now scrolls to the Coverage section like the other
+  cards, instead of opening a box at the top. The Coverage table lists the
+  archived containers too, next to stop-only and no-volume ones.
+
 ###2026.12.14.5###
 **Added**
 - **Clickable stat cards.** Coverage opens a details pane listing every
