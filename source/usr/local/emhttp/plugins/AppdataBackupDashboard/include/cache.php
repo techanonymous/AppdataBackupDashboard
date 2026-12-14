@@ -31,7 +31,7 @@ function abd_get_model(bool $force = false, bool $allowStale = false): ?array
     $file = ABD_CACHE . '/model.json';
     $c = (!$force && is_file($file)) ? abd_read_json($file) : null;
     if ($c && isset($c['model'])) {
-        $maxAge = !empty($c['model']['running']) ? 60 : 600;
+        $maxAge = !empty($c['model']['running']) ? 60 : 3600;
         $fresh = ($c['sig'] ?? '') === abd_signature() && time() - (int) ($c['model']['generated'] ?? 0) < $maxAge;
         if ($fresh) return $c['model'];
         if ($allowStale) { abd_refresh_in_background(); return $c['model']; }

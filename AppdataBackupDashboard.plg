@@ -13,6 +13,17 @@
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="&icon;" min="7.0.0">
 
 <CHANGES>
+###2026.12.14.2###
+**Fixed**
+- **Where to find it.** The page now sits on the Tools page. On Unraid 7.x
+  the old "Utilities" placement put it under Settings > User Utilities.
+- **Open Appdata Backup** button now goes to Settings > User Utilities >
+  Backup/Restore Appdata.
+
+**Changed**
+- With no backup running, the data is rebuilt at most once an hour, or
+  straight away when a new set, a config change or a status update appears.
+
 ###2026.12.14.1###
 **Fixed**
 - **Slowdown with the Dashboard open.** The check for a running backup
