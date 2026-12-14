@@ -13,6 +13,15 @@
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="&icon;" min="7.0.0">
 
 <CHANGES>
+###2026.12.14.3###
+**Fixed**
+- **Tools page.** Backup Dashboard now shows as one icon in its own
+  "Backups" group on the Tools page instead of the whole dashboard being
+  drawn inline there.
+
+**Changed**
+- Releases are published automatically when a new version lands on main.
+
 ###2026.12.14.2###
 **Fixed**
 - **Where to find it.** The page now sits on the Tools page. On Unraid 7.x

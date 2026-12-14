@@ -89,8 +89,10 @@ tools/abd-probe.php                  single-file, read-only probe (see below)
 
 ### Releasing
 
-1. Add a `###YYYY.MM.DD###` block to `<CHANGES>` in `AppdataBackupDashboard.plg` and merge to `main`.
-2. `git tag YYYY.MM.DD && git push --tags`.
+Add a `###YYYY.MM.DD###` block (or `YYYY.MM.DD.N` for a same-day fix) at the
+top of `<CHANGES>` in `AppdataBackupDashboard.plg` and merge to `main`. That's
+the whole release: when the top version has no release yet, the workflow
+publishes it. Pushing a tag or Actions › release › Run workflow also work.
 
 The release workflow runs the tests, builds `abdashboard.txz`, patches the
 version, md5 and download URL in the plg on `main`, and publishes the release.
