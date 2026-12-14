@@ -1,0 +1,16 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+
+# Build output
+/build/
+/dist/
+*.txz
+*.tgz
+
+# Local test data
+/testdata/local/
+.env
