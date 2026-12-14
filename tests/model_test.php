@@ -114,6 +114,16 @@ ok(in_array('Strata', $m['coverage']['cat']['archived'], true), 'archived from l
 foreach (['/var/log', '/var/lib/docker/containers', '/var/run/docker.sock', '/etc/localtime', '/mnt', '/dev/dri'] as $p) ok(abd_noise_path($p), "noise: $p");
 foreach (['/mnt/user/media', '/mnt/cache-warm/immich', '/var/lib/data'] as $p) ok(!abd_noise_path($p), "data: $p");
 
+// ---- running check: a fake /proc, and a shell mentioning the path must not count
+$proc = sys_get_temp_dir() . '/abd-proc-' . getmypid();
+$mk = function (int $pid, array $args) use ($proc) { @mkdir("$proc/$pid", 0777, true); file_put_contents("$proc/$pid/cmdline", implode("\0", $args) . "\0"); };
+$mk(101, ['sh', '-c', "pgrep -f 'appdata.backup/scripts/backup.php'"]);
+$mk(102, ['grep', 'appdata.backup/scripts/backup.php']);
+ok(!abd_backup_running($proc), 'not running: only shells/grep mention the script');
+$mk(103, ['/usr/bin/php', '/usr/local/emhttp/plugins/appdata.backup/scripts/backup.php', 'scheduled']);
+ok(abd_backup_running($proc), 'running: php backup.php');
+exec('rm -rf ' . escapeshellarg($proc));
+
 // ---- Appdata Backup not installed
 $m = abd_build_model(['now' => time(), 'config' => null]);
 eq($m['status']['level'], 'unknown', 'not installed');

@@ -13,6 +13,20 @@
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="&icon;" min="7.0.0">
 
 <CHANGES>
+###2026.12.14.1###
+**Fixed**
+- **Slowdown with the Dashboard open.** The check for a running backup
+  matched itself, so the plugin always thought a backup was running and
+  rebuilt its data every 20 seconds. It now reads /proc directly.
+- **Unreadable tile on light themes.** The tile and page now take their
+  colours from Unraid's own theme instead of guessing light or dark, and
+  long text wraps instead of overflowing.
+
+**Changed**
+- Refresh every 10 minutes when idle and every minute during a backup, and
+  never while the browser tab is hidden. Background rebuilds run at the
+  lowest CPU and disk priority.
+
 ###2026.12.14###
 First release.
 

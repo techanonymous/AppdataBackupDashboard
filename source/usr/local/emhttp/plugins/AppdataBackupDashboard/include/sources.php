@@ -264,11 +264,27 @@ function abd_maybe_refresh_sizes(array $sources, int $maxAge = 21600): void
 
 /* -------------------------------------------------------- run state */
 
-/** Whether Appdata Backup is running right now. The lock file is NOT a signal: it is left behind. */
-function abd_backup_running(): bool
+/**
+ * Whether Appdata Backup is running right now. Reads /proc directly.
+ * The lock file is NOT a signal (it is left behind after runs), and
+ * `pgrep -f` through shell_exec is not either: it matches the very shell
+ * that runs it, which made every check say "running".
+ */
+function abd_backup_running(string $proc = '/proc'): bool
 {
-    $p = trim((string) @shell_exec("pgrep -f 'appdata.backup/scripts/backup.php' 2>/dev/null"));
-    return $p !== '';
+    $self = getmypid();
+    foreach (glob($proc . '/[0-9]*', GLOB_ONLYDIR) ?: [] as $dir) {
+        $pid = (int) basename($dir);
+        if ($pid === $self) continue;
+        $cmd = @file_get_contents($dir . '/cmdline');
+        if ($cmd === false || $cmd === '') continue;
+        $args = explode("\0", rtrim($cmd, "\0"));
+        if (!preg_match('#(^|/)php[0-9.]*$#', $args[0] ?? '')) continue;
+        foreach ($args as $a) {
+            if (str_ends_with($a, 'appdata.backup/scripts/backup.php')) return true;
+        }
+    }
+    return false;
 }
 
 function abd_plugin_version(): ?string
