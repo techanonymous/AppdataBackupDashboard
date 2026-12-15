@@ -144,16 +144,80 @@
       .catch(function () { btn.disabled = false; btn.textContent = 'Could not start, retry'; });
   }
 
+  // Acknowledge / show again. The row moves at once; the server's answer is
+  // checked properly (status AND {"ok":true}), and a hung request times out,
+  // so a failure always shows on the button instead of leaving it greyed out.
   function ack(btn) {
-    var fd = new FormData();
-    fd.append('fp', btn.getAttribute('data-abd-ack'));
-    fd.append('do', btn.getAttribute('data-abd-ack-do') || 'ack');
-    fd.append('title', btn.getAttribute('data-title') || '');
-    fd.append('csrf_token', root.getAttribute('data-csrf') || (window.csrf_token || ''));
+    var fp = btn.getAttribute('data-abd-ack');
+    var doWhat = btn.getAttribute('data-abd-ack-do') || 'ack';
+    var token = root.getAttribute('data-csrf') || (window.csrf_token || '');
+    var body = new URLSearchParams();
+    body.append('fp', fp);
+    body.append('do', doWhat);
+    body.append('title', btn.getAttribute('data-title') || '');
+    body.append('csrf_token', token);
+    var ctl = window.AbortController ? new AbortController() : null;
+    var t = ctl ? setTimeout(function () { ctl.abort(); }, 15000) : null;
     btn.disabled = true;
-    fetch(base + 'ack.php', { method: 'POST', body: fd, credentials: 'same-origin' })
-      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); load(true); })
-      .catch(function () { btn.disabled = false; btn.textContent = 'Failed, retry'; });
+    btn.textContent = doWhat === 'ack' ? 'Saving…' : 'Restoring…';
+    fetch(base + 'ack.php', {
+      method: 'POST', body: body, credentials: 'same-origin', redirect: 'error',
+      headers: { 'X-CSRF-Token': token, 'Accept': 'application/json' },
+      signal: ctl ? ctl.signal : undefined
+    })
+      .then(function (r) {
+        return r.text().then(function (txt) {
+          var j = null;
+          try { j = JSON.parse(txt); } catch (e) { /* not JSON: login page, proxy error… */ }
+          if (!r.ok || !j || j.ok !== true) {
+            throw new Error((j && j.error) || ('HTTP ' + r.status + (j ? '' : ', not a JSON reply')));
+          }
+        });
+      })
+      .then(function () {
+        if (t) clearTimeout(t);
+        moveRow(btn, doWhat);
+        load(false);
+      })
+      .catch(function (e) {
+        if (t) clearTimeout(t);
+        btn.disabled = false;
+        btn.textContent = 'Failed, retry';
+        btn.title = 'Could not save: ' + String(e && e.message || e);
+        if (window.console) console.warn('[abd] ack failed:', e);
+      });
+  }
+
+  // Move an issue row between the active list and the Acknowledged list
+  // straight away; the reload that follows redraws it from the server.
+  function moveRow(btn, doWhat) {
+    var row = btn.closest('.abd-issue');
+    var list = root.querySelector('#abd-sec-issues .abd-issues');
+    if (!row || !list) return;
+    var det = list.querySelector('details.abd-acked');
+    if (doWhat === 'ack') {
+      if (!det) {
+        det = document.createElement('details');
+        det.className = 'abd-acked';
+        det.appendChild(document.createElement('summary'));
+        list.appendChild(det);
+      }
+      row.classList.add('abd-issue-acked');
+      btn.setAttribute('data-abd-ack-do', 'unack');
+      btn.textContent = 'Show again';
+      det.appendChild(row);
+    } else {
+      row.classList.remove('abd-issue-acked');
+      btn.setAttribute('data-abd-ack-do', 'ack');
+      btn.textContent = 'Acknowledge';
+      list.insertBefore(row, det || null);
+    }
+    btn.disabled = false;
+    var n = det ? det.querySelectorAll('.abd-issue').length : 0;
+    if (det) {
+      if (n) det.querySelector('summary').textContent = 'Acknowledged (' + n + ')';
+      else det.parentNode.removeChild(det);
+    }
   }
 
   function bind() {

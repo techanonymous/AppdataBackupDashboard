@@ -13,6 +13,15 @@
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="&icon;" min="7.0.0">
 
 <CHANGES>
+###2026.12.15.3###
+**Fixed**
+- **Acknowledge button** could grey out and do nothing. It now moves the
+  issue as soon as the server confirms the save. If the save fails, the
+  reply is not what it should be, or no answer comes within 15 seconds,
+  the button says "Failed, retry", and hovering over it shows why. The
+  security token is also sent as a header, and a failed write now reports
+  the error instead of passing silently.
+
 ###2026.12.15.2###
 **Added**
 - **Acknowledge** button on each issue. Acknowledged issues move to a
