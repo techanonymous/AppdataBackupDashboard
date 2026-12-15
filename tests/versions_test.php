@@ -59,7 +59,7 @@ $row = array_values(array_filter($m['updates']['latest'], fn($r) => $r['name'] =
 eq([$row['from'] ?? null, $row['to'] ?? null], ['1.2.0', '1.2.1'], 'updates row carries old -> new');
 $html = abd_render_page($m);
 ok(str_contains($html, '1.2.0 → <strong>1.2.1</strong>'), 'panel shows old -> new');
-ok(str_contains($html, 'pre-run script'), 'asks for the pre-run script while it is not set');
-ok(!str_contains($html, 'to &quot;Include extra files&quot;') && !str_contains($html, 'to "Include extra files"'), 'no include hint once the folder is included');
+ok(str_contains($html, 'title="Pre-run script: not set.'), 'pre-run script shown as not set');
+ok(str_contains($html, 'title="Include extra files: set.'), 'include folder ticked once included');
 exec('rm -rf ' . escapeshellarg($dir));
 done();

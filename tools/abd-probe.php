@@ -2058,21 +2058,26 @@ function abd_versions_note(array $m): string
     $cfg = $m['config'] ?? [];
     $dir = $v['dir'] ?? ABD_VERSIONS;
     $st = abd_ab_setup_status($cfg, $dir);
-    $todo = [];
-    $mono = fn(string $s) => '<span class="abd-mono">' . abd_h($s) . '</span>';
-    if ($st['pre'] === 'empty') $todo[] = 'set ' . $mono(ABD_RECORD_SH) . ' as Appdata Backup\'s pre-run script';
-    if ($st['post'] === 'empty') $todo[] = 'set it as the post-run script, to log updates as soon as they install';
-    if (!$st['include']) $todo[] = 'add ' . $mono($dir) . ' to "Include extra files" so each set keeps the record';
+    $mono = fn(string $str) => '<span class="abd-mono">' . abd_h($str) . '</span>';
+    $head = $v ? abd_h('Versions of ' . abd_n((int) $v['count'], 'container') . ' are recorded in ' . $dir . ' (checked hourly). Old → new appears for updates installed after recording started.')
+               : abd_h('Versions are recorded hourly in ' . $dir . '; the first check has not run yet.');
+    // one line that always shows the link to Appdata Backup: a tick per setting
+    $item = function (string $label, string $state, string $tip): string {
+        [$icon, $cls, $note] = ['ok' => ['✓', 'abd-su-ok', 'set'], 'empty' => ['○', 'abd-su-todo', 'not set'], 'other' => ['!', 'abd-su-other', 'your own script']][$state];
+        return '<span class="abd-su ' . $cls . '" title="' . abd_h("$label: $note. $tip") . '"><b>' . $icon . '</b> ' . abd_h($label) . '</span>';
+    };
+    $items = $item('Pre-run script', $st['pre'], 'Records versions before each backup.')
+           . $item('Post-run script', $st['post'], 'Logs the updates the backup installed.')
+           . $item('Include extra files', $st['include'] ? 'ok' : 'empty', 'Keeps the record in every backup set.');
+    $state = $st['complete'] ? '<span class="abd-su-done" title="Appdata Backup runs the recorder before and after each backup and keeps the record in every set.">✓ Set up</span>'
+           : ($st['done'] ? '' : abd_setup_button());
+    $line = '<div class="abd-su-line"><span class="abd-su-lead">Appdata Backup link:</span> ' . $items . ' ' . $state . '</div>';
     $other = [];
     if ($st['pre'] === 'other') $other[] = 'pre-run';
     if ($st['post'] === 'other') $other[] = 'post-run';
-    $head = $v ? abd_h('Versions of ' . abd_n((int) $v['count'], 'container') . ' are recorded in ' . $dir . ' (checked hourly). Old → new appears for updates installed after recording started.')
-               : abd_h('Versions are recorded hourly in ' . $dir . '; the first check has not run yet.');
-    $out = $head;
-    if ($todo) $out .= ' To tie the record to each backup, ' . implode('; ', $todo) . ', or press ' . abd_setup_button() . '.';
-    if ($other) $out .= ' ' . abd_h('Appdata Backup already has its own ' . implode(' and ', $other) . ' script, so it was left alone. To record versions too, call ')
-                      . $mono(ABD_RECORD_SH) . abd_h(' from that script.');
-    return '<div class="abd-note abd-pad-x">' . $out . '</div>';
+    $extra = $other ? '<div>' . abd_h('Appdata Backup already has its own ' . implode(' and ', $other) . ' script, so it was left alone. To record versions too, call ')
+                      . $mono(ABD_RECORD_SH) . abd_h(' from that script.') . '</div>' : '';
+    return '<div class="abd-note abd-pad-x">' . $head . $line . $extra . '</div>';
 }
 
 function abd_step_secs(array $l, string $needle): ?int

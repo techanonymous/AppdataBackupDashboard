@@ -7,6 +7,10 @@ date_default_timezone_set('UTC');
 require __DIR__ . '/fixture.php';
 require_once ABD_PLUGIN . '/include/view.php';
 [$env, $root] = fx_build();
+if (getenv('ABD_SETUP')) {   // ABD_SETUP=1: preview as if "Set up for me" was pressed
+    $env['config']['preRunScript'] = $env['config']['postRunScript'] = ABD_RECORD_SH;
+    $env['config']['includeFiles'] = ABD_VERSIONS;
+}
 $m = abd_build_model($env);
 fx_cleanup($root);
 // Show ordinary Unraid paths instead of the temp fixture folder.
