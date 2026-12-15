@@ -31,6 +31,7 @@ function abd_live_env(): array
         'unraid'     => is_array($ver) ? (string) ($ver['version'] ?? '') : '',
         'verify_dir' => ABD_CACHE,
         'versions'   => abd_read_versions(),
+        'acks'       => abd_read_acks(),
     ];
 }
 
@@ -42,7 +43,7 @@ function abd_build_model(array $env): array
         'generated' => $now, 'tz' => date('\U\T\CP', $now), 'hostname' => $env['hostname'] ?? '',
         'unraid' => $env['unraid'] ?? '', 'ab_version' => $env['ab_version'] ?? null,
         'installed' => $cfg !== null, 'running' => (bool) ($env['running'] ?? false),
-        'sets' => [], 'issues' => [],
+        'sets' => [], 'issues' => [], 'issues_acked' => [],
     ];
     if ($cfg === null) {
         $m['status'] = ['level' => 'unknown', 'headline' => 'Appdata Backup not found',
@@ -160,7 +161,8 @@ function abd_build_model(array $env): array
     $m['verification'] = abd_verification($cfg, $latest, $sets, $env['verify_dir'] ?? null);
 
     // ------------------------------------------------------------- issues
-    $m['issues'] = abd_issues($m, $sets, $now);
+    // Acknowledged issues are listed apart and don't count towards the status.
+    [$m['issues'], $m['issues_acked']] = abd_apply_acks(abd_issues($m, $sets, $now), $env['acks'] ?? []);
     $m['status'] = abd_overall_status($m, $now);
     return $m;
 }
