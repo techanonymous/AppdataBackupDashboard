@@ -14,6 +14,19 @@
 
 <CHANGES>
 ###2026.12.15.1###
+**Added**
+- **Container versions.** The plugin now records every container's image
+  version (or its tag and image ID when the image has no version label) in
+  /boot/config/plugins/AppdataBackupDashboard/versions: current.json, and
+  history.json with each change, old → new. It checks hourly, at minute 50,
+  and only writes when something changed.
+- **Version column in Container updates**, showing old → new for updates
+  installed after recording started.
+- **scripts/record_versions.sh** to set as Appdata Backup's pre-run script
+  (and post-run), so the record always matches the set. Add the versions
+  folder to "Include extra files" and each set keeps it. The Updates panel
+  says if either is missing. The script only reads Docker and always exits 0.
+
 **Fixed**
 - **No more Ctrl+F5 after an update.** The page and tile now ask the
   browser for the new stylesheet and script as soon as an update changes
@@ -137,6 +150,11 @@ chmod +x /usr/local/emhttp/plugins/&name;/scripts/*.sh
 find /boot/config/plugins/&name; -maxdepth 1 -name '*.txz' ! -name abdashboard.txz -delete
 # Drop any cached model so the new code renders straight away.
 rm -f /tmp/abdashboard/model.json
+# Hourly version record (minute 50, ahead of on-the-hour backups). It only
+# reads Docker and writes /boot/config/plugins/&name;/versions on change.
+echo "50 * * * * /usr/local/emhttp/plugins/&name;/scripts/record_versions.sh >/dev/null 2>&amp;1" > /boot/config/plugins/&name;/record_versions.cron
+[ -x /usr/local/sbin/update_cron ] &amp;&amp; /usr/local/sbin/update_cron
+nohup /usr/local/emhttp/plugins/&name;/scripts/record_versions.sh >/dev/null 2>&amp;1 &amp;
 echo ""
 echo "Appdata Backup Dashboard &version; installed. Open Tools > Backups > Backup Dashboard."
 </INLINE>
@@ -146,8 +164,12 @@ echo "Appdata Backup Dashboard &version; installed. Open Tools > Backups > Backu
 <INLINE>
 rm -rf /usr/local/emhttp/plugins/&name;
 rm -rf /tmp/abdashboard
-rm -rf /boot/config/plugins/&name;
+# Keep the version record: backup sets may include it, and it is history.
+find /boot/config/plugins/&name; -mindepth 1 -maxdepth 1 ! -name versions -exec rm -rf {} +
+rmdir /boot/config/plugins/&name; 2>/dev/null
+[ -x /usr/local/sbin/update_cron ] &amp;&amp; /usr/local/sbin/update_cron
 echo "Appdata Backup Dashboard removed. Appdata Backup and its backups were not touched."
+echo "The container version record in /boot/config/plugins/&name;/versions was kept."
 </INLINE>
 </FILE>
 </PLUGIN>

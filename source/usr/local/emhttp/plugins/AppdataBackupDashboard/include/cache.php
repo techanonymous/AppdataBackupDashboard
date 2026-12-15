@@ -12,7 +12,7 @@ function abd_signature(): string
     $cfg = abd_read_json(ABD_AB_CFG);
     $dest = rtrim((string) ($cfg['destination'] ?? ''), '/');
     $parts = [];
-    foreach ([ABD_AB_CFG, ABD_AB_STAT, ABD_AB_CRON, ABD_AB_TMP . '/ab.log', $dest, ABD_CACHE . '/sizes.json'] as $f) {
+    foreach ([ABD_AB_CFG, ABD_AB_STAT, ABD_AB_CRON, ABD_AB_TMP . '/ab.log', $dest, ABD_CACHE . '/sizes.json', ABD_VERSIONS . '/history.json'] as $f) {
         $parts[] = $f . ':' . ($f !== '' && file_exists($f) ? (int) @filemtime($f) : 0);
     }
     foreach (glob(ABD_CACHE . '/verify-*.json') ?: [] as $f) $parts[] = $f . ':' . (int) @filemtime($f);

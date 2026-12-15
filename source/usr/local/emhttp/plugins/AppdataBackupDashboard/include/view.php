@@ -5,6 +5,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/lib.php';
+require_once __DIR__ . '/versions.php';
 
 const ABD_SEV_LABEL = ['critical' => 'Critical', 'warning' => 'Warning', 'info' => 'Info'];
 
@@ -329,12 +330,14 @@ function abd_updates_panel(array $m): string
                 if (!$r['updated']) { $res = $ur['done'] ? ['Not confirmed', 'abd-v-warn'] : ['Waiting', '']; }
                 elseif ($r['start_ok'] === false) { $res = ['Updated, restart failed', 'abd-v-crit']; }
                 else { $res = ['Updated', 'abd-v-ok']; }
-                $rows .= '<tr><td>' . abd_h($r['name']) . '</td><td class="abd-mono">' . abd_h($r['image'] ?? '—') . '</td>'
+                $ver = ($r['from'] ?? null) !== null ? abd_h($r['from']) . ' → <strong>' . abd_h($r['to']) . '</strong>'
+                     : (($r['now'] ?? null) !== null ? '<span class="abd-muted">now </span>' . abd_h($r['now']) : '—');
+                $rows .= '<tr><td>' . abd_h($r['name']) . '</td><td class="abd-mono">' . abd_h($r['image'] ?? '—') . '</td><td class="abd-mono">' . $ver . '</td>'
                        . '<td class="abd-num">' . abd_h($r['at'] ? date('H:i', (int) $r['at']) : '—') . '</td>'
                        . '<td class="abd-num">' . abd_h(abd_dur($r['downtime'])) . '</td>'
                        . '<td class="' . $res[1] . '">' . abd_h($res[0]) . '</td></tr>';
             }
-            $body .= '<div class="abd-scroll"><table class="abd-t abd-wide"><thead><tr><th scope="col">Container</th><th scope="col">Image</th>'
+            $body .= '<div class="abd-scroll"><table class="abd-t abd-wide"><thead><tr><th scope="col">Container</th><th scope="col">Image</th><th scope="col">Version</th>'
                    . '<th scope="col" class="abd-num">Installed</th><th scope="col" class="abd-num">Downtime</th><th scope="col">Result</th></tr></thead><tbody>'
                    . $rows . '</tbody></table></div>';
             $body .= '<div class="abd-note abd-pad-x">Each update is installed straight after that container\'s own backup, so ' . abd_h($set)
@@ -360,8 +363,26 @@ function abd_updates_panel(array $m): string
                    . abd_list_names(array_map(fn($k, $v) => $k . ' ' . $v . '×', array_keys($often), $often), 8) . '.') . '</div>';
         }
     }
+    $body .= abd_versions_note($m);
     $title = 'Container updates' . ($ur ? ' · ' . date('j M', $ur['ts']) . ' run' : '');
     return abd_section(abd_h($title), $body, '', 'abd-sec-updates');
+}
+
+/** Where the version record is, and what is still needed for it to work fully. */
+function abd_versions_note(array $m): string
+{
+    $v = $m['updates']['versions'] ?? null;
+    $cfg = $m['config'] ?? [];
+    $script = '/usr/local/emhttp/plugins/AppdataBackupDashboard/scripts/record_versions.sh';
+    $dir = $v['dir'] ?? ABD_VERSIONS;
+    $todo = [];
+    if (($cfg['pre_run'] ?? '') !== $script) $todo[] = 'set <span class="abd-mono">' . abd_h($script) . '</span> as Appdata Backup\'s pre-run script (and post-run, to log updates as soon as they install)';
+    $inc = false;
+    foreach ($cfg['include_files'] ?? [] as $f) if (str_starts_with(rtrim($dir, '/') . '/', rtrim((string) $f, '/') . '/')) $inc = true;
+    if (!$inc) $todo[] = 'add <span class="abd-mono">' . abd_h($dir) . '</span> to "Include extra files" so each set keeps the record';
+    $head = $v ? abd_h('Versions of ' . abd_n((int) $v['count'], 'container') . ' are recorded in ' . $dir . ' (checked hourly). Old → new appears for updates installed after recording started.')
+               : abd_h('Versions are recorded hourly in ' . $dir . '; the first check has not run yet.');
+    return '<div class="abd-note abd-pad-x">' . $head . ($todo ? ' To tie the record to each backup, ' . implode('; ', $todo) . '.' : '') . '</div>';
 }
 
 function abd_step_secs(array $l, string $needle): ?int
