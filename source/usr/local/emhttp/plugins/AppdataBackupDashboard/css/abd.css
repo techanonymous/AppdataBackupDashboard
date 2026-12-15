@@ -198,6 +198,16 @@
 .abd button.abd-setup { color: var(--abd-fg); border-color: var(--abd-info, var(--abd-fg)); font-weight: 600; }
 .abd-issue button.abd-setup { margin-right: 6px; }
 .abd-note button.abd-setup { align-self: auto; margin-left: 4px; vertical-align: baseline; }
+/* Appdata Backup link line in the Container updates note */
+.abd-su-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 8px; }
+.abd-su-lead { color: var(--abd-muted); }
+.abd-su { white-space: nowrap; cursor: help; }
+.abd-su b { display: inline-block; width: 1.1em; text-align: center; }
+.abd-su-ok b, .abd-su-done { color: var(--abd-ok); }
+.abd-su-todo { color: var(--abd-muted); }
+.abd-su-other b { color: var(--abd-warn-t); }
+.abd-su-done { font-weight: 600; padding: 3px 10px; border: 1px solid currentColor; font-size: 12px; cursor: default; }
+.abd-note .abd-su-line button.abd-setup { margin-left: 0; }
 .abd-acked { border-top: 1px solid var(--abd-line); }
 .abd-acked > summary { padding: 10px 16px; cursor: pointer; font-size: 13px; color: var(--abd-muted); }
 .abd-acked > summary:hover { color: var(--abd-fg); }

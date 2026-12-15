@@ -13,6 +13,13 @@
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="&icon;" min="7.0.0">
 
 <CHANGES>
+###2026.12.15.5###
+**Changed**
+- The Container updates panel always shows the link to Appdata Backup:
+  a tick for the pre-run script, post-run script and Include extra files,
+  and a green "Set up" once all three are in place. The "Set up for me"
+  button shows there only while something is missing.
+
 ###2026.12.15.4###
 **Added**
 - **Set up for me** button: one click sets Appdata Backup's pre-run and
