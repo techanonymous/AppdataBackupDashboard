@@ -4,7 +4,8 @@ declare(strict_types=1);
 /* Appdata Backup Dashboard - shared helpers.
    Formatting and small utilities only. Nothing here touches the filesystem
    except abd_read_json(). The plugin writes only its cache in /tmp/abdashboard
-   and its container version record (include/versions.php). */
+   its container version record (include/versions.php) and acknowledged
+   issues (acks.json, via ack.php). */
 
 
 const ABD_NAME     = 'AppdataBackupDashboard';
@@ -759,6 +760,53 @@ function abd_issue(string $sev, string $key, string $title, string $body): array
     return ['sev' => $sev, 'key' => $key, 'title' => $title, 'body' => $body];
 }
 
+/* ---- acknowledgements
+   An acknowledged issue moves to a collapsed list and stops counting towards
+   the status. The fingerprint is key + severity, so an issue comes back when
+   it gets worse; keys carry the specifics that make an issue "the same one"
+   (e.g. the gap's dates), so a new gap shows again. Stored on flash by ack.php. */
+
+const ABD_ACKS = '/boot/config/plugins/AppdataBackupDashboard/acks.json';
+
+function abd_issue_fp(array $i): string
+{
+    return substr(md5($i['key'] . '|' . $i['sev']), 0, 12);
+}
+
+/** fp => ['at' => ts, 'title' => ...] */
+function abd_read_acks(string $file = ABD_ACKS): array
+{
+    $j = abd_read_json($file);
+    return is_array($j['acks'] ?? null) ? $j['acks'] : [];
+}
+
+/** Add or remove one acknowledgement. Keeps the newest 200. */
+function abd_set_ack(string $fp, bool $on, string $title, int $now, string $file = ABD_ACKS): bool
+{
+    $acks = abd_read_acks($file);
+    if ($on) $acks[$fp] = ['at' => $now, 'title' => $title];
+    else unset($acks[$fp]);
+    uasort($acks, fn($a, $b) => (int) ($b['at'] ?? 0) <=> (int) ($a['at'] ?? 0));
+    $acks = array_slice($acks, 0, 200, true);
+    $dir = dirname($file);
+    if (!is_dir($dir) && !@mkdir($dir, 0755, true)) return false;
+    $tmp = $file . '.tmp';
+    if (@file_put_contents($tmp, json_encode(['acks' => (object) $acks], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE) . "\n") === false) return false;
+    return @rename($tmp, $file);
+}
+
+/** Split issues into [active, acknowledged]; each gets 'fp' (and 'acked_at'). */
+function abd_apply_acks(array $issues, array $acks): array
+{
+    $active = []; $acked = [];
+    foreach ($issues as $i) {
+        $i['fp'] = abd_issue_fp($i);
+        if (isset($acks[$i['fp']])) { $i['acked_at'] = (int) ($acks[$i['fp']]['at'] ?? 0); $acked[] = $i; }
+        else $active[] = $i;
+    }
+    return [$active, $acked];
+}
+
 function abd_list_names(array $names, int $max = 6): string
 {
     $names = array_values($names);
@@ -838,7 +886,7 @@ function abd_issues(array $m, array $sets, int $now): array
     if (!empty($dest['disk'])) {
         $usedPct = $dest['disk']['used'] / $dest['disk']['total'] * 100;
         if ($usedPct >= 90 && ($rw['fits'] ?? true) !== false) {
-            $out[] = abd_issue('warning', 'dest-full', sprintf('Destination is %.1f%% full', $usedPct),
+            $out[] = abd_issue('warning', 'dest-full-' . (int) floor($usedPct), sprintf('Destination is %.1f%% full', $usedPct),
                 abd_bytes($dest['disk']['free']) . ' free on ' . $dest['disk']['mount'] . '. Retention currently fits, but other data on the share could still fill it.');
         }
     }
@@ -852,7 +900,7 @@ function abd_issues(array $m, array $sets, int $now): array
             if ($gap > $sched['interval'] * 1.5 + 21600 && ($worst === null || $gap > $worst[0])) $worst = [$gap, $ok[$i + 1], $ok[$i]];
         }
         if ($worst) {
-            $out[] = abd_issue('warning', 'gap', 'Gap of ' . abd_days_text($worst[0] / 86400) . ' between backups',
+            $out[] = abd_issue('warning', 'gap-' . date('Ymd', (int) $worst[1]['ts']) . '-' . date('Ymd', (int) $worst[2]['ts']), 'Gap of ' . abd_days_text($worst[0] / 86400) . ' between backups',
                 'No set was kept between ' . abd_date($worst[1]['ts'], false) . ' and ' . abd_date($worst[2]['ts'], false)
                 . ' although the schedule is ' . strtolower($sched['desc']) . '. Check the server was up and the schedule was set at the time.');
         }
@@ -1026,6 +1074,7 @@ function abd_live_env(): array
         'unraid'     => is_array($ver) ? (string) ($ver['version'] ?? '') : '',
         'verify_dir' => ABD_CACHE,
         'versions'   => abd_read_versions(),
+        'acks'       => abd_read_acks(),
     ];
 }
 
@@ -1037,7 +1086,7 @@ function abd_build_model(array $env): array
         'generated' => $now, 'tz' => date('\U\T\CP', $now), 'hostname' => $env['hostname'] ?? '',
         'unraid' => $env['unraid'] ?? '', 'ab_version' => $env['ab_version'] ?? null,
         'installed' => $cfg !== null, 'running' => (bool) ($env['running'] ?? false),
-        'sets' => [], 'issues' => [],
+        'sets' => [], 'issues' => [], 'issues_acked' => [],
     ];
     if ($cfg === null) {
         $m['status'] = ['level' => 'unknown', 'headline' => 'Appdata Backup not found',
@@ -1155,7 +1204,8 @@ function abd_build_model(array $env): array
     $m['verification'] = abd_verification($cfg, $latest, $sets, $env['verify_dir'] ?? null);
 
     // ------------------------------------------------------------- issues
-    $m['issues'] = abd_issues($m, $sets, $now);
+    // Acknowledged issues are listed apart and don't count towards the status.
+    [$m['issues'], $m['issues_acked']] = abd_apply_acks(abd_issues($m, $sets, $now), $env['acks'] ?? []);
     $m['status'] = abd_overall_status($m, $now);
     return $m;
 }
@@ -1667,11 +1717,23 @@ function abd_kpis(array $m): string
 function abd_issues_panel(array $m): string
 {
     $rows = '';
-    foreach ($m['issues'] as $i) {
-        $rows .= '<div class="abd-issue"><div class="abd-issue-sev"><span class="abd-sev abd-sev-' . $i['sev'] . '">' . ABD_SEV_LABEL[$i['sev']] . '</span></div>'
-               . '<div class="abd-issue-txt"><div class="abd-issue-t">' . abd_h($i['title']) . '</div><div class="abd-issue-b">' . abd_h($i['body']) . '</div></div></div>';
+    $row = function (array $i, bool $acked): string {
+        $btn = isset($i['fp']) && ($i['key'] ?? '') !== 'running'
+            ? '<button type="button" class="abd-ack" data-abd-ack="' . abd_h($i['fp']) . '" data-abd-ack-do="' . ($acked ? 'unack' : 'ack') . '" data-title="' . abd_h($i['title']) . '"'
+              . ' title="' . ($acked ? 'Move back to the active list' : 'Hide this until it changes or gets worse') . '">' . ($acked ? 'Show again' : 'Acknowledge') . '</button>'
+            : '';
+        $when = $acked && !empty($i['acked_at']) ? '<div class="abd-issue-ack">Acknowledged ' . abd_h(date('j M', (int) $i['acked_at'])) . '</div>' : '';
+        return '<div class="abd-issue' . ($acked ? ' abd-issue-acked' : '') . '"><div class="abd-issue-sev"><span class="abd-sev abd-sev-' . $i['sev'] . '">' . ABD_SEV_LABEL[$i['sev']] . '</span></div>'
+             . '<div class="abd-issue-txt"><div class="abd-issue-t">' . abd_h($i['title']) . '</div><div class="abd-issue-b">' . abd_h($i['body']) . '</div>' . $when . '</div>' . $btn . '</div>';
+    };
+    foreach ($m['issues'] as $i) $rows .= $row($i, false);
+    $acked = $m['issues_acked'] ?? [];
+    if ($rows === '') $rows = '<div class="abd-empty">' . ($acked ? 'No new issues. Everything still listed has been acknowledged.'
+        : 'No issues found. Backups are running on schedule, retention fits, and every container with data is covered.') . '</div>';
+    if ($acked) {
+        $rows .= '<details class="abd-acked"><summary>' . abd_h('Acknowledged (' . count($acked) . ')') . '</summary>'
+               . implode('', array_map(fn($i) => $row($i, true), $acked)) . '</details>';
     }
-    if ($rows === '') $rows = '<div class="abd-empty">No issues found. Backups are running on schedule, retention fits, and every container with data is covered.</div>';
     return abd_section('Issues &amp; recommendations', '<div class="abd-issues">' . $rows . '</div>', 'abd-grow', 'abd-sec-issues');
 }
 

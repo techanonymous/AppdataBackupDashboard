@@ -2,7 +2,8 @@
 /* Appdata Backup Dashboard - shared helpers.
    Formatting and small utilities only. Nothing here touches the filesystem
    except abd_read_json(). The plugin writes only its cache in /tmp/abdashboard
-   and its container version record (include/versions.php). */
+   its container version record (include/versions.php) and acknowledged
+   issues (acks.json, via ack.php). */
 
 declare(strict_types=1);
 

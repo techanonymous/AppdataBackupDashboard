@@ -18,6 +18,8 @@
   }
 
   function activate(t) {
+    var a = t.closest('[data-abd-ack]');
+    if (a) { ack(a); return true; }
     var j = t.closest('[data-abd-jump]');
     if (j) { jump(j.getAttribute('data-abd-jump')); return true; }
     return false;
@@ -140,6 +142,18 @@
     fetch(base + 'verify.php', { method: 'POST', body: fd, credentials: 'same-origin' })
       .then(function () { setTimeout(function () { load(true); }, 1500); })
       .catch(function () { btn.disabled = false; btn.textContent = 'Could not start, retry'; });
+  }
+
+  function ack(btn) {
+    var fd = new FormData();
+    fd.append('fp', btn.getAttribute('data-abd-ack'));
+    fd.append('do', btn.getAttribute('data-abd-ack-do') || 'ack');
+    fd.append('title', btn.getAttribute('data-title') || '');
+    fd.append('csrf_token', root.getAttribute('data-csrf') || (window.csrf_token || ''));
+    btn.disabled = true;
+    fetch(base + 'ack.php', { method: 'POST', body: fd, credentials: 'same-origin' })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); load(true); })
+      .catch(function () { btn.disabled = false; btn.textContent = 'Failed, retry'; });
   }
 
   function bind() {

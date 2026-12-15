@@ -70,8 +70,9 @@ Reads (never modifies):
 - `docker ps` / `docker inspect` for container mounts, images and their version labels
 - the appdata source folders, sized by `du` in the background at idle CPU and I/O priority, at most every six hours
 
-Writes its own cache in `/tmp/abdashboard/` (RAM), and a container version
-record on the flash drive (below). The **Check checksums** button runs
+Writes its own cache in `/tmp/abdashboard/` (RAM), a container version
+record on the flash drive (below), and the issues you acknowledge in
+`/boot/config/plugins/AppdataBackupDashboard/acks.json`. The **Check checksums** button runs
 `sha256sum -c` inside the newest set at idle priority; it reads the files and
 writes its result to `/tmp/abdashboard/` only.
 

@@ -13,6 +13,16 @@
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="&icon;" min="7.0.0">
 
 <CHANGES>
+###2026.12.15.2###
+**Added**
+- **Acknowledge** button on each issue. Acknowledged issues move to a
+  collapsed "Acknowledged" list at the bottom of the panel, stop counting
+  towards the status and drop off the Dashboard tile. "Show again" puts
+  one back. An issue comes back by itself when it changes or gets worse:
+  a gap between different dates, a higher severity, or the destination
+  passing the next whole percent. Stored in
+  /boot/config/plugins/AppdataBackupDashboard/acks.json.
+
 ###2026.12.15.1###
 **Added**
 - **Container versions.** The plugin now records every container's image

@@ -190,3 +190,13 @@
 .abd-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; color: var(--abd-muted) !important; }
 .abd .abd-sub { margin: 6px 0 0; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--abd-muted); }
 .abd-muted { color: var(--abd-muted); }
+
+/* Acknowledge buttons and the collapsed list of acknowledged issues. */
+.abd button.abd-ack { flex: 0 0 auto; align-self: flex-start; min-height: 0; padding: 4px 10px; margin: 0; background: transparent; color: var(--abd-muted); border: 1px solid var(--abd-border); border-radius: 0; font-size: 12px; text-transform: none; letter-spacing: 0; cursor: pointer; }
+.abd button.abd-ack:hover { color: var(--abd-fg); border-color: var(--abd-fg); background: transparent; }
+.abd button.abd-ack:disabled { opacity: .5; cursor: default; }
+.abd-acked { border-top: 1px solid var(--abd-line); }
+.abd-acked > summary { padding: 10px 16px; cursor: pointer; font-size: 13px; color: var(--abd-muted); }
+.abd-acked > summary:hover { color: var(--abd-fg); }
+.abd-issue-acked { opacity: .75; }
+.abd-issue-ack { font-size: 12px; color: var(--abd-faint); margin-top: 4px; }

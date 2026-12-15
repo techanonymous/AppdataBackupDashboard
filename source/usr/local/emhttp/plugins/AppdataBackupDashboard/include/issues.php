@@ -11,6 +11,53 @@ function abd_issue(string $sev, string $key, string $title, string $body): array
     return ['sev' => $sev, 'key' => $key, 'title' => $title, 'body' => $body];
 }
 
+/* ---- acknowledgements
+   An acknowledged issue moves to a collapsed list and stops counting towards
+   the status. The fingerprint is key + severity, so an issue comes back when
+   it gets worse; keys carry the specifics that make an issue "the same one"
+   (e.g. the gap's dates), so a new gap shows again. Stored on flash by ack.php. */
+
+const ABD_ACKS = '/boot/config/plugins/AppdataBackupDashboard/acks.json';
+
+function abd_issue_fp(array $i): string
+{
+    return substr(md5($i['key'] . '|' . $i['sev']), 0, 12);
+}
+
+/** fp => ['at' => ts, 'title' => ...] */
+function abd_read_acks(string $file = ABD_ACKS): array
+{
+    $j = abd_read_json($file);
+    return is_array($j['acks'] ?? null) ? $j['acks'] : [];
+}
+
+/** Add or remove one acknowledgement. Keeps the newest 200. */
+function abd_set_ack(string $fp, bool $on, string $title, int $now, string $file = ABD_ACKS): bool
+{
+    $acks = abd_read_acks($file);
+    if ($on) $acks[$fp] = ['at' => $now, 'title' => $title];
+    else unset($acks[$fp]);
+    uasort($acks, fn($a, $b) => (int) ($b['at'] ?? 0) <=> (int) ($a['at'] ?? 0));
+    $acks = array_slice($acks, 0, 200, true);
+    $dir = dirname($file);
+    if (!is_dir($dir) && !@mkdir($dir, 0755, true)) return false;
+    $tmp = $file . '.tmp';
+    if (@file_put_contents($tmp, json_encode(['acks' => (object) $acks], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE) . "\n") === false) return false;
+    return @rename($tmp, $file);
+}
+
+/** Split issues into [active, acknowledged]; each gets 'fp' (and 'acked_at'). */
+function abd_apply_acks(array $issues, array $acks): array
+{
+    $active = []; $acked = [];
+    foreach ($issues as $i) {
+        $i['fp'] = abd_issue_fp($i);
+        if (isset($acks[$i['fp']])) { $i['acked_at'] = (int) ($acks[$i['fp']]['at'] ?? 0); $acked[] = $i; }
+        else $active[] = $i;
+    }
+    return [$active, $acked];
+}
+
 function abd_list_names(array $names, int $max = 6): string
 {
     $names = array_values($names);
@@ -90,7 +137,7 @@ function abd_issues(array $m, array $sets, int $now): array
     if (!empty($dest['disk'])) {
         $usedPct = $dest['disk']['used'] / $dest['disk']['total'] * 100;
         if ($usedPct >= 90 && ($rw['fits'] ?? true) !== false) {
-            $out[] = abd_issue('warning', 'dest-full', sprintf('Destination is %.1f%% full', $usedPct),
+            $out[] = abd_issue('warning', 'dest-full-' . (int) floor($usedPct), sprintf('Destination is %.1f%% full', $usedPct),
                 abd_bytes($dest['disk']['free']) . ' free on ' . $dest['disk']['mount'] . '. Retention currently fits, but other data on the share could still fill it.');
         }
     }
@@ -104,7 +151,7 @@ function abd_issues(array $m, array $sets, int $now): array
             if ($gap > $sched['interval'] * 1.5 + 21600 && ($worst === null || $gap > $worst[0])) $worst = [$gap, $ok[$i + 1], $ok[$i]];
         }
         if ($worst) {
-            $out[] = abd_issue('warning', 'gap', 'Gap of ' . abd_days_text($worst[0] / 86400) . ' between backups',
+            $out[] = abd_issue('warning', 'gap-' . date('Ymd', (int) $worst[1]['ts']) . '-' . date('Ymd', (int) $worst[2]['ts']), 'Gap of ' . abd_days_text($worst[0] / 86400) . ' between backups',
                 'No set was kept between ' . abd_date($worst[1]['ts'], false) . ' and ' . abd_date($worst[2]['ts'], false)
                 . ' although the schedule is ' . strtolower($sched['desc']) . '. Check the server was up and the schedule was set at the time.');
         }

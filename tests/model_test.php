@@ -19,7 +19,7 @@ eq($m['schedule']['desc'], 'Daily 01:00', 'schedule');
 eq(date('Y-m-d H:i', $m['schedule']['next']), '2026-12-15 01:00', 'next run');
 $k = keys($m);
 eq($k['verify-off'] ?? null, 'warning', 'verify off warning');
-eq($k['gap'] ?? null, 'warning', '5→12 Dec gap');
+eq($k['gap-20261205-20261212'] ?? null, 'warning', '5→12 Dec gap, keyed by its dates');
 eq($k['unbacked-folders'] ?? null, 'warning', 'unbacked folders');
 eq($k['flash-loose'] ?? null, 'info', 'loose flash zips');
 eq($k['vm-meta'] ?? null, 'info', 'vm meta');
@@ -86,7 +86,7 @@ eq($k['retention-fit'] ?? null, 'critical', 'retention will not fit → critical
 eq($m['status']['level'], 'critical', 'overall critical');
 ok($m['runway']['sets_left'] >= 13 && $m['runway']['sets_left'] <= 14, 'about 13-14 more sets: ' . $m['runway']['sets_left']);
 ok(str_contains($m['status']['summary'], 'but backup share will fill'), 'summary explains: ' . $m['status']['summary']);
-ok(!isset($k['dest-full']), 'no duplicate dest-full warning when runway fails');
+ok(!array_filter(array_keys($k), fn($x) => str_starts_with($x, 'dest-full')), 'no duplicate dest-full warning when runway fails');
 
 // ---- a failed newest run
 [$env, $root] = fx_build(['latest_log' => fn($l) => $l . "[14.12.2026 02:31:30][❌][Main] Archive for Strata could not be written\n"]);

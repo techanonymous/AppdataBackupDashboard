@@ -143,11 +143,23 @@ function abd_kpis(array $m): string
 function abd_issues_panel(array $m): string
 {
     $rows = '';
-    foreach ($m['issues'] as $i) {
-        $rows .= '<div class="abd-issue"><div class="abd-issue-sev"><span class="abd-sev abd-sev-' . $i['sev'] . '">' . ABD_SEV_LABEL[$i['sev']] . '</span></div>'
-               . '<div class="abd-issue-txt"><div class="abd-issue-t">' . abd_h($i['title']) . '</div><div class="abd-issue-b">' . abd_h($i['body']) . '</div></div></div>';
+    $row = function (array $i, bool $acked): string {
+        $btn = isset($i['fp']) && ($i['key'] ?? '') !== 'running'
+            ? '<button type="button" class="abd-ack" data-abd-ack="' . abd_h($i['fp']) . '" data-abd-ack-do="' . ($acked ? 'unack' : 'ack') . '" data-title="' . abd_h($i['title']) . '"'
+              . ' title="' . ($acked ? 'Move back to the active list' : 'Hide this until it changes or gets worse') . '">' . ($acked ? 'Show again' : 'Acknowledge') . '</button>'
+            : '';
+        $when = $acked && !empty($i['acked_at']) ? '<div class="abd-issue-ack">Acknowledged ' . abd_h(date('j M', (int) $i['acked_at'])) . '</div>' : '';
+        return '<div class="abd-issue' . ($acked ? ' abd-issue-acked' : '') . '"><div class="abd-issue-sev"><span class="abd-sev abd-sev-' . $i['sev'] . '">' . ABD_SEV_LABEL[$i['sev']] . '</span></div>'
+             . '<div class="abd-issue-txt"><div class="abd-issue-t">' . abd_h($i['title']) . '</div><div class="abd-issue-b">' . abd_h($i['body']) . '</div>' . $when . '</div>' . $btn . '</div>';
+    };
+    foreach ($m['issues'] as $i) $rows .= $row($i, false);
+    $acked = $m['issues_acked'] ?? [];
+    if ($rows === '') $rows = '<div class="abd-empty">' . ($acked ? 'No new issues. Everything still listed has been acknowledged.'
+        : 'No issues found. Backups are running on schedule, retention fits, and every container with data is covered.') . '</div>';
+    if ($acked) {
+        $rows .= '<details class="abd-acked"><summary>' . abd_h('Acknowledged (' . count($acked) . ')') . '</summary>'
+               . implode('', array_map(fn($i) => $row($i, true), $acked)) . '</details>';
     }
-    if ($rows === '') $rows = '<div class="abd-empty">No issues found. Backups are running on schedule, retention fits, and every container with data is covered.</div>';
     return abd_section('Issues &amp; recommendations', '<div class="abd-issues">' . $rows . '</div>', 'abd-grow', 'abd-sec-issues');
 }
 
