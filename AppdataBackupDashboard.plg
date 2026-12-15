@@ -13,6 +13,11 @@
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="&icon;" min="7.0.0">
 
 <CHANGES>
+###2026.12.15.6###
+**Changed**
+- The green "Set up" status in the Container updates panel no longer has a
+  border, so it no longer looks like a button. It now reads "All set up".
+
 ###2026.12.15.5###
 **Changed**
 - The Container updates panel always shows the link to Appdata Backup:

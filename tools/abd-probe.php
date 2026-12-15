@@ -2069,7 +2069,7 @@ function abd_versions_note(array $m): string
     $items = $item('Pre-run script', $st['pre'], 'Records versions before each backup.')
            . $item('Post-run script', $st['post'], 'Logs the updates the backup installed.')
            . $item('Include extra files', $st['include'] ? 'ok' : 'empty', 'Keeps the record in every backup set.');
-    $state = $st['complete'] ? '<span class="abd-su-done" title="Appdata Backup runs the recorder before and after each backup and keeps the record in every set.">✓ Set up</span>'
+    $state = $st['complete'] ? '<span class="abd-su-done" title="Nothing to do: Appdata Backup runs the recorder before and after each backup and keeps the record in every set.">✓ All set up</span>'
            : ($st['done'] ? '' : abd_setup_button());
     $line = '<div class="abd-su-line"><span class="abd-su-lead">Appdata Backup link:</span> ' . $items . ' ' . $state . '</div>';
     $other = [];

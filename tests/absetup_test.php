@@ -68,11 +68,11 @@ $m = abd_build_model($env);
 ok(!in_array('ab-setup', array_column($m['issues'], 'key'), true), 'no setup issue once set up');
 $html = abd_render_page($m);
 ok(!str_contains($html, 'data-abd-setup'), 'no button once set up');
-ok(str_contains($html, '✓ Set up</span>'), 'green "Set up" tick once set up');
+ok(str_contains($html, '✓ All set up</span>'), 'green "Set up" tick once set up');
 eq(substr_count($html, 'abd-su abd-su-ok'), 3, 'all three settings ticked');
 $env['config']['preRunScript'] = '/boot/mine.sh';
 $html = abd_render_page(abd_build_model($env));
-ok(str_contains($html, 'abd-su abd-su-other') && !str_contains($html, '✓ Set up</span>') && !str_contains($html, 'data-abd-setup'), 'own script: marked, no button, no tick');
+ok(str_contains($html, 'abd-su abd-su-other') && !str_contains($html, '✓ All set up</span>') && !str_contains($html, 'data-abd-setup'), 'own script: marked, no button, no tick');
 
 array_map('unlink', glob("$tmp/*.json*") ?: []);
 @rmdir($dir); @rmdir($tmp);

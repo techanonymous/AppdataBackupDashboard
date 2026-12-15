@@ -206,7 +206,7 @@
 .abd-su-ok b, .abd-su-done { color: var(--abd-ok); }
 .abd-su-todo { color: var(--abd-muted); }
 .abd-su-other b { color: var(--abd-warn-t); }
-.abd-su-done { font-weight: 600; padding: 3px 10px; border: 1px solid currentColor; font-size: 12px; cursor: default; }
+.abd-su-done { font-weight: 600; cursor: default; }  /* a status, not a button: no border */
 .abd-note .abd-su-line button.abd-setup { margin-left: 0; }
 .abd-acked { border-top: 1px solid var(--abd-line); }
 .abd-acked > summary { padding: 10px 16px; cursor: pointer; font-size: 13px; color: var(--abd-muted); }
