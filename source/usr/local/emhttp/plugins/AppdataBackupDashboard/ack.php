@@ -16,4 +16,11 @@ if (!preg_match('/^[0-9a-f]{12}$/', $fp) || !in_array($do, ['ack', 'unack'], tru
     echo '{"error":"bad request"}';
     exit;
 }
-echo json_encode(['ok' => abd_set_ack($fp, $do === 'ack', $title, time())]);
+if (!abd_set_ack($fp, $do === 'ack', $title, time())) {
+    $err = error_get_last()['message'] ?? 'unknown error';
+    error_log('AppdataBackupDashboard: could not write ' . ABD_ACKS . ': ' . $err);
+    http_response_code(500);
+    echo json_encode(['ok' => false, 'error' => 'Could not write ' . ABD_ACKS . ': ' . $err]);
+    exit;
+}
+echo json_encode(['ok' => true, 'fp' => $fp, 'do' => $do]);
