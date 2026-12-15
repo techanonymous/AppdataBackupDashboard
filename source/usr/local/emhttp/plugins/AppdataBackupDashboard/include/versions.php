@@ -8,8 +8,10 @@
      ABD_VERSIONS/current.json  every container: image, tag, image ID, version
      ABD_VERSIONS/history.json  every change of image ID, old -> new, dated
 
-   scripts/record_versions.php refreshes both hourly (cron, minute 50, so the
-   record is current before an on-the-hour backup). Files are only rewritten
+   scripts/record_versions.php refreshes both. It runs as Appdata Backup's
+   pre-run script (the versions the backup is made from) and post-run script
+   (the versions its updates installed), and once at plugin install as a
+   baseline. There is no timer. Files are only rewritten
    when something changed, to spare the flash drive. Add the folder to Appdata
    Backup's "Include extra files" and each set records what it was made from.
    These two files are the only thing the plugin writes outside /tmp. */
@@ -119,7 +121,7 @@ function abd_record_versions(array $snap, int $now, string $dir = ABD_VERSIONS):
     $events = abd_diff_versions($old, $snap, $now);
     if ($old !== $snap) {
         abd_write_json_atomic("$dir/current.json", [
-            'about' => 'Container image versions, written by the Appdata Backup Dashboard plugin. Updated hourly when something changes.',
+            'about' => 'Container image versions, written by the Appdata Backup Dashboard plugin. Updated before and after each Appdata Backup run when something changed.',
             'recorded' => date('c', $now), 'containers' => $snap,
         ]);
     }
@@ -148,7 +150,7 @@ function abd_read_versions(string $dir = ABD_VERSIONS): ?array
 
 /**
  * The change recorded for $name closest after $ts (an update installed during
- * a run is seen by the next hourly check), within $window seconds.
+ * a run is seen by the post-run script), within $window seconds.
  */
 function abd_version_change(?array $v, string $name, int $ts, int $window = 86400): ?array
 {

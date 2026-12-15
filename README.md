@@ -100,13 +100,15 @@ the plugin keeps its own record in
   without one are identified by tag and image ID)
 - `history.json`: each change, old → new, with the time it was seen
 
-It is refreshed hourly at minute 50 and only rewritten when something changed.
-To tie it to your backups, press **Set up for me** on the dashboard, or do it
-by hand:
+It is written by Appdata Backup's pre-run script (the versions each backup
+is made from) and post-run script (the versions its updates installed), and
+only rewritten when something changed. There is no timer, so updates you
+install by hand show up as the "before" version at the next backup. To set
+it up, press **Set up for me** on the dashboard, or do it by hand:
 
 1. In Appdata Backup, set the **pre-run script** to
    `/usr/local/emhttp/plugins/AppdataBackupDashboard/scripts/record_versions.sh`
-   (and the **post-run script** too, to log its updates straight away). The
+   and the **post-run script** too (that is what records old → new). The
    script only reads Docker and always exits 0, so it never stops a backup.
 2. Add `/boot/config/plugins/AppdataBackupDashboard/versions` to **Include
    extra files**, so every set holds the versions it was made from.

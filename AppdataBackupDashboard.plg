@@ -13,6 +13,13 @@
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="&icon;" min="7.0.0">
 
 <CHANGES>
+###2026.12.16###
+**Changed**
+- Container versions are now recorded only around backups, by Appdata
+  Backup's pre-run and post-run script. The hourly check is gone (its cron
+  job is removed on update), so a check can no longer land in the middle of
+  a backup and save versions that don't match the backed-up data.
+
 ###2026.12.15.6###
 **Changed**
 - The green "Set up" status in the Container updates panel no longer has a
@@ -190,10 +197,13 @@ chmod +x /usr/local/emhttp/plugins/&name;/scripts/*.sh
 find /boot/config/plugins/&name; -maxdepth 1 -name '*.txz' ! -name abdashboard.txz -delete
 # Drop any cached model so the new code renders straight away.
 rm -f /tmp/abdashboard/model.json
-# Hourly version record (minute 50, ahead of on-the-hour backups). It only
-# reads Docker and writes /boot/config/plugins/&name;/versions on change.
-echo "50 * * * * /usr/local/emhttp/plugins/&name;/scripts/record_versions.sh >/dev/null 2>&amp;1" > /boot/config/plugins/&name;/record_versions.cron
-[ -x /usr/local/sbin/update_cron ] &amp;&amp; /usr/local/sbin/update_cron
+# Versions are recorded only by Appdata Backup's pre-run and post-run script.
+# Remove the hourly cron job that versions before 2026.12.16 installed.
+if [ -f /boot/config/plugins/&name;/record_versions.cron ]; then
+  rm -f /boot/config/plugins/&name;/record_versions.cron
+  [ -x /usr/local/sbin/update_cron ] &amp;&amp; /usr/local/sbin/update_cron
+fi
+# One baseline record now, so the first backup has something to compare with.
 nohup /usr/local/emhttp/plugins/&name;/scripts/record_versions.sh >/dev/null 2>&amp;1 &amp;
 echo ""
 echo "Appdata Backup Dashboard &version; installed. Open Tools > Backups > Backup Dashboard."
