@@ -23,7 +23,7 @@ try {
 $abdColor = ['ok' => '#3c9a3f', 'warning' => '#f0b323', 'critical' => '#e2483d'][$abdLvl] ?? '#8a8a8a';
 $abdTheme = abd_theme_class();
 $abdHeadE = abd_h($abdHead);
-$abdVer = @filemtime(__DIR__ . '/../css/abd.css') ?: 0;
+$abdVer = abd_asset_ver('css/abd.css');
 
 $mytiles[ABD_NAME]['column1'] = <<<EOT
 <tbody id="tblAppdataBackupDashboard" class="abd-tile {$abdTheme}" title="Appdata Backup">

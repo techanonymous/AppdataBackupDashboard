@@ -74,3 +74,14 @@ function abd_theme_class(): string
     $theme = is_array($d) ? (string) ($d['display']['theme'] ?? '') : '';
     return in_array($theme, ['white', 'azure'], true) ? 'abd-light' : 'abd-dark';
 }
+
+/**
+ * Cache-busting token for a plugin asset (path relative to the plugin dir).
+ * A content hash, not filemtime: the package is built with fixed mtimes, so
+ * mtimes never change and browsers kept serving old CSS/JS after an update.
+ */
+function abd_asset_ver(string $rel): string
+{
+    $h = @md5_file(dirname(__DIR__) . '/' . $rel);
+    return $h ? substr($h, 0, 10) : '0';
+}

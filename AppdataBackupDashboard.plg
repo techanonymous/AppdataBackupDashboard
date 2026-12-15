@@ -13,6 +13,12 @@
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="&icon;" min="7.0.0">
 
 <CHANGES>
+###2026.12.15.1###
+**Fixed**
+- **No more Ctrl+F5 after an update.** The page and tile now ask the
+  browser for the new stylesheet and script as soon as an update changes
+  them. Before, the browser could keep showing the old version.
+
 ###2026.12.15###
 **Added**
 - **Container updates.** A new Updates card and a Container updates
