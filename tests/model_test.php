@@ -146,6 +146,12 @@ ok(str_contains($html, 'Stopped but not archived (2)'), 'stop-only label with co
 ok((bool) preg_match('#No volumes – nothing to back up \(\d+\)#u', $html), 'no-volume label with count');
 ok(!str_contains($html, 'abd-info-'), 'no pop-up pane');
 
+// ---- asset cache-busting follows content, not mtime
+require_once ABD_PLUGIN . '/include/cache.php';
+ok((bool) preg_match('/^[0-9a-f]{10}$/', abd_asset_ver('css/abd.css')), 'css version is a content hash');
+ok(abd_asset_ver('css/abd.css') !== abd_asset_ver('js/abd.js'), 'css and js versions differ');
+foreach (['page.php', 'tile.php'] as $f) ok(!str_contains(file_get_contents(ABD_PLUGIN . "/include/$f"), 'filemtime'), "$f doesn't version assets by mtime");
+
 // ---- running check: a fake /proc, and a shell mentioning the path must not count
 $proc = sys_get_temp_dir() . '/abd-proc-' . getmypid();
 $mk = function (int $pid, array $args) use ($proc) { @mkdir("$proc/$pid", 0777, true); file_put_contents("$proc/$pid/cmdline", implode("\0", $args) . "\0"); };

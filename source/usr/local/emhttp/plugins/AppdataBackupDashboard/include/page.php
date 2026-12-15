@@ -8,9 +8,8 @@ require_once __DIR__ . '/view.php';
 $abdCached = abd_read_json(ABD_CACHE . '/model.json');
 $abdVi = @parse_ini_file('/var/local/emhttp/var.ini');
 $abdCsrf = is_array($abdVi) ? (string) ($abdVi['csrf_token'] ?? '') : '';
-$abdVer = @filemtime(__DIR__ . '/../css/abd.css') ?: 0;
 ?>
-<link rel="stylesheet" href="/plugins/AppdataBackupDashboard/css/abd.css?v=<?= (int) $abdVer ?>">
+<link rel="stylesheet" href="/plugins/AppdataBackupDashboard/css/abd.css?v=<?= abd_asset_ver('css/abd.css') ?>">
 <div id="abd-root" class="<?= abd_theme_class() ?>" data-csrf="<?= abd_h($abdCsrf) ?>">
 <?php if ($abdCached && isset($abdCached['model'])): ?>
 <?= abd_render_page($abdCached['model']) ?>
@@ -18,4 +17,4 @@ $abdVer = @filemtime(__DIR__ . '/../css/abd.css') ?: 0;
 <div class="abd"><div class="abd-loading">Reading Appdata Backup's settings, logs and destination…</div></div>
 <?php endif; ?>
 </div>
-<script src="/plugins/AppdataBackupDashboard/js/abd.js?v=<?= (int) $abdVer ?>"></script>
+<script src="/plugins/AppdataBackupDashboard/js/abd.js?v=<?= abd_asset_ver('js/abd.js') ?>"></script>

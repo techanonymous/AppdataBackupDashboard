@@ -67,12 +67,38 @@ Reads (never modifies):
 - `/boot/config/plugins/appdata.backup/config.json`, `status.json` and `appdata_backup.cron`
 - the destination folder: `ab_YYYYMMDD_HHMMSS[-failed]` sets, their `backup.log`, `checksums.sha256` and file sizes, and loose files in its root
 - `/tmp/appdata.backup/ab.log` while a backup is running
-- `docker ps` / `docker inspect` for container mounts
+- `docker ps` / `docker inspect` for container mounts, images and their version labels
 - the appdata source folders, sized by `du` in the background at idle CPU and I/O priority, at most every six hours
 
-Writes only its own cache in `/tmp/abdashboard/` (RAM). The **Check
-checksums** button runs `sha256sum -c` inside the newest set at idle priority;
-it reads the files and writes its result to `/tmp/abdashboard/` only.
+Writes its own cache in `/tmp/abdashboard/` (RAM), and a container version
+record on the flash drive (below). The **Check checksums** button runs
+`sha256sum -c` inside the newest set at idle priority; it reads the files and
+writes its result to `/tmp/abdashboard/` only.
+
+### Container version record
+
+Appdata Backup's log says a container was updated but not from which version
+to which, and Docker forgets the old version once an update is installed. So
+the plugin keeps its own record in
+`/boot/config/plugins/AppdataBackupDashboard/versions/`:
+
+- `current.json`: every container's image, tag, short image ID and version
+  (from the image's version label, e.g. linuxserver's `build_version`; images
+  without one are identified by tag and image ID)
+- `history.json`: each change, old → new, with the time it was seen
+
+It is refreshed hourly at minute 50 and only rewritten when something changed.
+To tie it to your backups:
+
+1. In Appdata Backup, set the **pre-run script** to
+   `/usr/local/emhttp/plugins/AppdataBackupDashboard/scripts/record_versions.sh`
+   (and the **post-run script** too, to log its updates straight away). The
+   script only reads Docker and always exits 0, so it never stops a backup.
+2. Add `/boot/config/plugins/AppdataBackupDashboard/versions` to **Include
+   extra files**, so every set holds the versions it was made from.
+
+The **Container updates** panel then shows old → new for each update. The
+record is kept if the plugin is removed.
 
 ## Development
 

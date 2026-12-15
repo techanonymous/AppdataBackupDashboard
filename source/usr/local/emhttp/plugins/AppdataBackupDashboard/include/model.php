@@ -8,6 +8,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/lib.php';
 require_once __DIR__ . '/sources.php';
 require_once __DIR__ . '/issues.php';
+require_once __DIR__ . '/versions.php';
 
 /** Inputs taken from the running server. */
 function abd_live_env(): array
@@ -29,6 +30,7 @@ function abd_live_env(): array
         'hostname'   => gethostname() ?: '',
         'unraid'     => is_array($ver) ? (string) ($ver['version'] ?? '') : '',
         'verify_dir' => ABD_CACHE,
+        'versions'   => abd_read_versions(),
     ];
 }
 
@@ -134,7 +136,7 @@ function abd_build_model(array $env): array
     }
     $m['last_good'] = $lastGood ? ['name' => $lastGood['name'], 'ts' => $lastGood['ts'], 'end' => $lastGood['end']] : null;
 
-    $m['updates'] = abd_updates($sets, $env['docker'] ?? null);
+    $m['updates'] = abd_updates($sets, $env['docker'] ?? null, $env['versions'] ?? null);
 
     // ------------------------------------------------------- destination
     $disk = array_key_exists('disk', $env) ? $env['disk'] : ($dest !== '' ? abd_disk($dest) : null);
@@ -203,6 +205,7 @@ function abd_config_summary(array $c): array
         'include_files' => abd_lines((string) ($c['includeFiles'] ?? '')),
         'global_excl' => abd_lines((string) ($c['globalExclusions'] ?? '')),
         'exclusions' => $excl, 'extra_dest' => (string) ($c['extraDestination'] ?? ''),
+        'pre_run' => (string) ($c['preRunScript'] ?? ''), 'post_run' => (string) ($c['postRunScript'] ?? ''),
         'scripts' => count(array_filter([$c['preRunScript'] ?? '', $c['preBackupScript'] ?? '',
             $c['postBackupScript'] ?? '', $c['postRunScript'] ?? ''], fn($v) => $v !== '')),
     ];
@@ -214,7 +217,7 @@ function abd_config_summary(array $c): array
  * plans one, "'X' updated." confirms it. The set a container was updated in
  * holds its appdata from before the update, so it is the roll-back point.
  */
-function abd_updates(array $sets, ?array $docker): array
+function abd_updates(array $sets, ?array $docker, ?array $versions = null): array
 {
     $runs = [];
     foreach ($sets as $i => $s) {
@@ -240,15 +243,22 @@ function abd_updates(array $sets, ?array $docker): array
         $lc = $sets[0]['log']['containers'] ?? [];
         foreach (array_unique(array_merge($first['planned'], $first['updated'])) as $n) {
             $c = $lc[$n] ?? [];
+            // Old -> new from the plugin's own version record, when it saw the change.
+            $chg = abd_version_change($versions, $n, (int) $first['ts']);
+            $now = $versions['containers'][$n] ?? null;
             $latest[] = [
                 'name' => $n, 'image' => $docker[$n]['image'] ?? null,
+                'from' => $chg ? abd_version_text($chg['from']) : null,
+                'to' => $chg ? abd_version_text($chg['to']) : null,
+                'now' => $now ? abd_version_text($now) : null,
                 'updated' => in_array($n, $first['updated'], true), 'at' => $c['updated_at'] ?? null,
                 'start_ok' => $c['start_ok'] ?? null, 'downtime' => $c['downtime'] ?? null,
             ];
         }
         usort($latest, fn($a, $b) => [$a['updated'], $a['at'] ?? PHP_INT_MAX] <=> [$b['updated'], $b['at'] ?? PHP_INT_MAX]);
     }
-    return ['runs' => array_slice($runs, 0, 30), 'freq' => $freq, 'latest' => $latest, 'latest_run' => ($first && $first['newest']) ? $first : null];
+    return ['runs' => array_slice($runs, 0, 30), 'freq' => $freq, 'latest' => $latest, 'latest_run' => ($first && $first['newest']) ? $first : null,
+            'versions' => $versions ? ['dir' => $versions['dir'], 'recorded' => $versions['recorded'], 'count' => count($versions['containers'])] : null];
 }
 
 /** Per-container figures for the newest set, largest archive first. */

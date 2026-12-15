@@ -12,7 +12,7 @@ function abd_signature(): string
     $cfg = abd_read_json(ABD_AB_CFG);
     $dest = rtrim((string) ($cfg['destination'] ?? ''), '/');
     $parts = [];
-    foreach ([ABD_AB_CFG, ABD_AB_STAT, ABD_AB_CRON, ABD_AB_TMP . '/ab.log', $dest, ABD_CACHE . '/sizes.json'] as $f) {
+    foreach ([ABD_AB_CFG, ABD_AB_STAT, ABD_AB_CRON, ABD_AB_TMP . '/ab.log', $dest, ABD_CACHE . '/sizes.json', ABD_VERSIONS . '/history.json'] as $f) {
         $parts[] = $f . ':' . ($f !== '' && file_exists($f) ? (int) @filemtime($f) : 0);
     }
     foreach (glob(ABD_CACHE . '/verify-*.json') ?: [] as $f) $parts[] = $f . ':' . (int) @filemtime($f);
@@ -73,4 +73,15 @@ function abd_theme_class(): string
     $d = @parse_ini_file('/boot/config/plugins/dynamix/dynamix.cfg', true);
     $theme = is_array($d) ? (string) ($d['display']['theme'] ?? '') : '';
     return in_array($theme, ['white', 'azure'], true) ? 'abd-light' : 'abd-dark';
+}
+
+/**
+ * Cache-busting token for a plugin asset (path relative to the plugin dir).
+ * A content hash, not filemtime: the package is built with fixed mtimes, so
+ * mtimes never change and browsers kept serving old CSS/JS after an update.
+ */
+function abd_asset_ver(string $rel): string
+{
+    $h = @md5_file(dirname(__DIR__) . '/' . $rel);
+    return $h ? substr($h, 0, 10) : '0';
 }
