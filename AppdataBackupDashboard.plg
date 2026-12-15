@@ -2,11 +2,11 @@
 <!DOCTYPE PLUGIN [
 <!ENTITY name      "AppdataBackupDashboard">
 <!ENTITY author    "techanonymous">
-<!ENTITY version   "2026.12.15.4">
+<!ENTITY version   "2026.12.15.5">
 <!ENTITY launch    "Tools/AppdataBackupDashboard">
 <!ENTITY pluginURL "https://raw.githubusercontent.com/techanonymous/AppdataBackupDashboard/main/AppdataBackupDashboard.plg">
-<!ENTITY pkgURL    "https://github.com/techanonymous/AppdataBackupDashboard/releases/download/2026.12.15.4/abdashboard.txz">
-<!ENTITY md5       "a64337bf1a150028fe943b0776f6e86f">
+<!ENTITY pkgURL    "https://github.com/techanonymous/AppdataBackupDashboard/releases/download/2026.12.15.5/abdashboard.txz">
+<!ENTITY md5       "ce1fd21f7502f06f6928f5b6f53134ae">
 <!ENTITY icon      "abdashboard.png">
 ]>
 
