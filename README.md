@@ -57,6 +57,16 @@ https://raw.githubusercontent.com/techanonymous/AppdataBackupDashboard/main/Appd
 and click **Install**. Then open **Tools › Backups › Backup Dashboard**. Unraid checks
 this repository for updates like any other plugin.
 
+**One-click setup.** The first time you open the dashboard, the Issues list
+shows **Record container versions with each backup** with a **Set up for me**
+button. Press it once and the dashboard sets Appdata Backup's pre-run and
+post-run script and **Include extra files** for you (see
+[Container version record](#container-version-record)). It copies Appdata
+Backup's settings to `config.json.bak-abd-YYYYMMDD-HHMMSS` first, never
+replaces a script you already set, and won't run while a backup is running.
+That is the whole setup. If you have Appdata Backup's settings page open in another tab, reload
+it before saving there, or it will write back the old values.
+
 Requires Unraid 7.0 or later and the Appdata Backup plugin (tested with
 2026.12.08). The Dashboard tile needs Unraid 7.2 or later.
 
@@ -72,7 +82,9 @@ Reads (never modifies):
 
 Writes its own cache in `/tmp/abdashboard/` (RAM), a container version
 record on the flash drive (below), and the issues you acknowledge in
-`/boot/config/plugins/AppdataBackupDashboard/acks.json`. The **Check checksums** button runs
+`/boot/config/plugins/AppdataBackupDashboard/acks.json`. It changes Appdata
+Backup's `config.json` only when you press **Set up for me**, and then only
+the three fields described above, after making a copy. The **Check checksums** button runs
 `sha256sum -c` inside the newest set at idle priority; it reads the files and
 writes its result to `/tmp/abdashboard/` only.
 
@@ -89,7 +101,8 @@ the plugin keeps its own record in
 - `history.json`: each change, old → new, with the time it was seen
 
 It is refreshed hourly at minute 50 and only rewritten when something changed.
-To tie it to your backups:
+To tie it to your backups, press **Set up for me** on the dashboard, or do it
+by hand:
 
 1. In Appdata Backup, set the **pre-run script** to
    `/usr/local/emhttp/plugins/AppdataBackupDashboard/scripts/record_versions.sh`

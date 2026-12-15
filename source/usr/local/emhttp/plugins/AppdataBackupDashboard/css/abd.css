@@ -195,6 +195,9 @@
 .abd button.abd-ack { flex: 0 0 auto; align-self: flex-start; min-height: 0; padding: 4px 10px; margin: 0; background: transparent; color: var(--abd-muted); border: 1px solid var(--abd-border); border-radius: 0; font-size: 12px; text-transform: none; letter-spacing: 0; cursor: pointer; }
 .abd button.abd-ack:hover { color: var(--abd-fg); border-color: var(--abd-fg); background: transparent; }
 .abd button.abd-ack:disabled { opacity: .5; cursor: default; }
+.abd button.abd-setup { color: var(--abd-fg); border-color: var(--abd-info, var(--abd-fg)); font-weight: 600; }
+.abd-issue button.abd-setup { margin-right: 6px; }
+.abd-note button.abd-setup { align-self: auto; margin-left: 4px; vertical-align: baseline; }
 .abd-acked { border-top: 1px solid var(--abd-line); }
 .abd-acked > summary { padding: 10px 16px; cursor: pointer; font-size: 13px; color: var(--abd-muted); }
 .abd-acked > summary:hover { color: var(--abd-fg); }

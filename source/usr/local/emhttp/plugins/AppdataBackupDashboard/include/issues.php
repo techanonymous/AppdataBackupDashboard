@@ -5,6 +5,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/lib.php';
+require_once __DIR__ . '/absetup.php';
 
 function abd_issue(string $sev, string $key, string $title, string $body): array
 {
@@ -214,6 +215,14 @@ function abd_issues(array $m, array $sets, int $now): array
         $out[] = abd_issue('info', 'flash-loose', 'Old flash zips pile up in the destination root',
             'The flash backup copy lands outside the ab_ sets, so retention never deletes it. ' . count($flashLoose)
             . ' zips, ' . abd_bytes($sz) . ' so far. Delete old ones by hand or point the copy somewhere else.');
+    }
+
+    // ---- version record not linked to the backups (one click fixes it)
+    $su = abd_ab_setup_status($cfg);
+    if (!$su['done']) {
+        $out[] = abd_issue('info', 'ab-setup', 'Record container versions with each backup',
+            'Press "Set up for me" to make Appdata Backup run the dashboard\'s version recorder before and after each backup and keep the record in every set. '
+            . 'Your Appdata Backup settings are copied first, and a script you already set is left alone.');
     }
 
     // ---- VM meta

@@ -5,7 +5,8 @@ declare(strict_types=1);
    Formatting and small utilities only. Nothing here touches the filesystem
    except abd_read_json(). The plugin writes only its cache in /tmp/abdashboard
    its container version record (include/versions.php) and acknowledged
-   issues (acks.json, via ack.php). */
+   issues (acks.json, via ack.php). Appdata Backup's config.json is changed
+   only by the "Set up for me" button (include/absetup.php, setup.php). */
 
 
 const ABD_NAME     = 'AppdataBackupDashboard';
@@ -300,6 +301,87 @@ function abd_version_change(?array $v, string $name, int $ts, int $window = 8640
         if ($best === null || $t < (int) $best['ts']) $best = $e;
     }
     return $best;
+}
+/* Appdata Backup Dashboard - one-click link between Appdata Backup and the
+   container version record. This is the only code that writes Appdata
+   Backup's config.json, and it runs only when the user presses
+   "Set up for me" (setup.php). It:
+     - copies config.json to config.json.bak-abd-YYYYMMDD-HHMMSS first,
+     - sets the pre-run and post-run script to record_versions.sh, but only
+       where the field is empty (a script the user already set is left alone),
+     - adds the versions folder to "Include extra files",
+     - changes nothing else (other keys and objects are kept as they are). */
+
+
+
+const ABD_RECORD_SH = '/usr/local/emhttp/plugins/AppdataBackupDashboard/scripts/record_versions.sh';
+
+/**
+ * What still needs doing, from config.json's raw keys (or the model's config
+ * summary: pre_run, post_run, include_files). Returns
+ * ['done' => bool, 'pre' => state, 'post' => state, 'include' => bool]
+ * where state is 'ok' (ours), 'empty' (we can set it) or 'other' (the user's
+ * own script, which we leave alone).
+ */
+function abd_ab_setup_status(array $c, string $dir = ABD_VERSIONS): array
+{
+    $pre  = (string) ($c['preRunScript'] ?? $c['pre_run'] ?? '');
+    $post = (string) ($c['postRunScript'] ?? $c['post_run'] ?? '');
+    $inc  = $c['include_files'] ?? abd_setup_lines((string) ($c['includeFiles'] ?? ''));
+    $state = fn(string $s) => trim($s) === ABD_RECORD_SH ? 'ok' : (trim($s) === '' ? 'empty' : 'other');
+    $has = false;
+    foreach ($inc as $f) if (str_starts_with(rtrim($dir, '/') . '/', rtrim((string) $f, '/') . '/')) $has = true;
+    $r = ['pre' => $state($pre), 'post' => $state($post), 'include' => $has];
+    // "done" means nothing left that the button could do
+    $r['done'] = $r['pre'] !== 'empty' && $r['post'] !== 'empty' && $has;
+    $r['complete'] = $r['pre'] === 'ok' && $r['post'] === 'ok' && $has;
+    return $r;
+}
+
+function abd_setup_lines(string $s): array
+{
+    return array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', $s)), fn($l) => $l !== ''));
+}
+
+/**
+ * Apply the setup to $file. Returns ['ok' => bool, 'changed' => [...],
+ * 'kept' => [...], 'backup' => path|null, 'error' => string|null].
+ */
+function abd_ab_setup_apply(string $file, int $now, bool $running, string $dir = ABD_VERSIONS): array
+{
+    $res = ['ok' => false, 'changed' => [], 'kept' => [], 'backup' => null, 'error' => null];
+    if ($running) { $res['error'] = 'A backup is running. Try again when it has finished.'; return $res; }
+    $raw = is_file($file) ? @file_get_contents($file) : false;
+    if ($raw === false || trim($raw) === '') { $res['error'] = 'Appdata Backup\'s settings were not found at ' . $file . '. Install Appdata Backup and save its settings once first.'; return $res; }
+    $cfg = json_decode($raw);   // objects, so empty {} stays {}
+    if (!$cfg instanceof stdClass) { $res['error'] = $file . ' is not valid JSON, so it was left alone.'; return $res; }
+
+    $st = abd_ab_setup_status(json_decode($raw, true), $dir);
+    if ($st['pre'] === 'empty') { $cfg->preRunScript = ABD_RECORD_SH; $res['changed'][] = 'pre-run script'; }
+    elseif ($st['pre'] === 'other') $res['kept'][] = 'pre-run script (already set to ' . $cfg->preRunScript . ')';
+    if ($st['post'] === 'empty') { $cfg->postRunScript = ABD_RECORD_SH; $res['changed'][] = 'post-run script'; }
+    elseif ($st['post'] === 'other') $res['kept'][] = 'post-run script (already set to ' . $cfg->postRunScript . ')';
+    if (!$st['include']) {
+        $lines = abd_setup_lines((string) ($cfg->includeFiles ?? ''));
+        $lines[] = $dir;
+        $cfg->includeFiles = implode("\n", $lines);
+        $res['changed'][] = 'Include extra files';
+    }
+    if (!$res['changed']) { $res['ok'] = true; return $res; }
+
+    $bak = $file . '.bak-abd-' . date('Ymd-His', $now);
+    if (!@copy($file, $bak)) { $res['error'] = 'Could not back up ' . $file . ', so nothing was changed.'; return $res; }
+    $res['backup'] = $bak;
+    $tmp = $file . '.abd-tmp';
+    $json = json_encode($cfg, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    if ($json === false || @file_put_contents($tmp, $json) === false || !@rename($tmp, $file)) {
+        @unlink($tmp);
+        $res['error'] = 'Could not write ' . $file . '. It was not changed; a copy is at ' . $bak . '.';
+        return $res;
+    }
+    if (!is_dir($dir)) @mkdir($dir, 0755, true);
+    $res['ok'] = true;
+    return $res;
 }
 /* Parser for Appdata Backup's backup.log / ab.log.
 
@@ -963,6 +1045,14 @@ function abd_issues(array $m, array $sets, int $now): array
         $out[] = abd_issue('info', 'flash-loose', 'Old flash zips pile up in the destination root',
             'The flash backup copy lands outside the ab_ sets, so retention never deletes it. ' . count($flashLoose)
             . ' zips, ' . abd_bytes($sz) . ' so far. Delete old ones by hand or point the copy somewhere else.');
+    }
+
+    // ---- version record not linked to the backups (one click fixes it)
+    $su = abd_ab_setup_status($cfg);
+    if (!$su['done']) {
+        $out[] = abd_issue('info', 'ab-setup', 'Record container versions with each backup',
+            'Press "Set up for me" to make Appdata Backup run the dashboard\'s version recorder before and after each backup and keep the record in every set. '
+            . 'Your Appdata Backup settings are copied first, and a script you already set is left alone.');
     }
 
     // ---- VM meta
@@ -1722,6 +1812,7 @@ function abd_issues_panel(array $m): string
             ? '<button type="button" class="abd-ack" data-abd-ack="' . abd_h($i['fp']) . '" data-abd-ack-do="' . ($acked ? 'unack' : 'ack') . '" data-title="' . abd_h($i['title']) . '"'
               . ' title="' . ($acked ? 'Move back to the active list' : 'Hide this until it changes or gets worse') . '">' . ($acked ? 'Show again' : 'Acknowledge') . '</button>'
             : '';
+        if (($i['key'] ?? '') === 'ab-setup' && !$acked) $btn = abd_setup_button() . $btn;
         $when = $acked && !empty($i['acked_at']) ? '<div class="abd-issue-ack">Acknowledged ' . abd_h(date('j M', (int) $i['acked_at'])) . '</div>' : '';
         return '<div class="abd-issue' . ($acked ? ' abd-issue-acked' : '') . '"><div class="abd-issue-sev"><span class="abd-sev abd-sev-' . $i['sev'] . '">' . ABD_SEV_LABEL[$i['sev']] . '</span></div>'
              . '<div class="abd-issue-txt"><div class="abd-issue-t">' . abd_h($i['title']) . '</div><div class="abd-issue-b">' . abd_h($i['body']) . '</div>' . $when . '</div>' . $btn . '</div>';
@@ -1954,21 +2045,34 @@ function abd_updates_panel(array $m): string
     return abd_section(abd_h($title), $body, '', 'abd-sec-updates');
 }
 
+/** The "Set up for me" button (handled by abd.js, posts to setup.php). */
+function abd_setup_button(): string
+{
+    return '<button type="button" class="abd-ack abd-setup" data-abd-setup="1" title="Set the pre-run and post-run script and Include extra files in Appdata Backup. Its settings are copied first.">Set up for me</button>';
+}
+
 /** Where the version record is, and what is still needed for it to work fully. */
 function abd_versions_note(array $m): string
 {
     $v = $m['updates']['versions'] ?? null;
     $cfg = $m['config'] ?? [];
-    $script = '/usr/local/emhttp/plugins/AppdataBackupDashboard/scripts/record_versions.sh';
     $dir = $v['dir'] ?? ABD_VERSIONS;
+    $st = abd_ab_setup_status($cfg, $dir);
     $todo = [];
-    if (($cfg['pre_run'] ?? '') !== $script) $todo[] = 'set <span class="abd-mono">' . abd_h($script) . '</span> as Appdata Backup\'s pre-run script (and post-run, to log updates as soon as they install)';
-    $inc = false;
-    foreach ($cfg['include_files'] ?? [] as $f) if (str_starts_with(rtrim($dir, '/') . '/', rtrim((string) $f, '/') . '/')) $inc = true;
-    if (!$inc) $todo[] = 'add <span class="abd-mono">' . abd_h($dir) . '</span> to "Include extra files" so each set keeps the record';
+    $mono = fn(string $s) => '<span class="abd-mono">' . abd_h($s) . '</span>';
+    if ($st['pre'] === 'empty') $todo[] = 'set ' . $mono(ABD_RECORD_SH) . ' as Appdata Backup\'s pre-run script';
+    if ($st['post'] === 'empty') $todo[] = 'set it as the post-run script, to log updates as soon as they install';
+    if (!$st['include']) $todo[] = 'add ' . $mono($dir) . ' to "Include extra files" so each set keeps the record';
+    $other = [];
+    if ($st['pre'] === 'other') $other[] = 'pre-run';
+    if ($st['post'] === 'other') $other[] = 'post-run';
     $head = $v ? abd_h('Versions of ' . abd_n((int) $v['count'], 'container') . ' are recorded in ' . $dir . ' (checked hourly). Old → new appears for updates installed after recording started.')
                : abd_h('Versions are recorded hourly in ' . $dir . '; the first check has not run yet.');
-    return '<div class="abd-note abd-pad-x">' . $head . ($todo ? ' To tie the record to each backup, ' . implode('; ', $todo) . '.' : '') . '</div>';
+    $out = $head;
+    if ($todo) $out .= ' To tie the record to each backup, ' . implode('; ', $todo) . ', or press ' . abd_setup_button() . '.';
+    if ($other) $out .= ' ' . abd_h('Appdata Backup already has its own ' . implode(' and ', $other) . ' script, so it was left alone. To record versions too, call ')
+                      . $mono(ABD_RECORD_SH) . abd_h(' from that script.');
+    return '<div class="abd-note abd-pad-x">' . $out . '</div>';
 }
 
 function abd_step_secs(array $l, string $needle): ?int
