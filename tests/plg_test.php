@@ -12,4 +12,7 @@ ok(!preg_match('/\s/', (string) $x['name']), 'plugin name has no spaces (Unraid 
 foreach (['AppdataBackupDashboard.page', 'AppdataBackupDashboard_Tile.page', 'ABDBackups.page', 'abdashboard.png', 'README.md'] as $f) {
     ok(is_file(dirname(__DIR__) . "/source/usr/local/emhttp/plugins/AppdataBackupDashboard/$f"), "$f shipped");
 }
+// versions are recorded only around backups: no timer, and the old one is removed
+ok(!preg_match('/^\s*echo\s+"[^"]*\*[^"]*record_versions/m', $raw), 'install writes no cron job for the version recorder');
+ok(str_contains($raw, 'rm -f /boot/config/plugins/&name;/record_versions.cron'), 'install removes the old hourly cron job');
 done();

@@ -396,15 +396,15 @@ function abd_versions_note(array $m): string
     $dir = $v['dir'] ?? ABD_VERSIONS;
     $st = abd_ab_setup_status($cfg, $dir);
     $mono = fn(string $str) => '<span class="abd-mono">' . abd_h($str) . '</span>';
-    $head = $v ? abd_h('Versions of ' . abd_n((int) $v['count'], 'container') . ' are recorded in ' . $dir . ' (checked hourly). Old → new appears for updates installed after recording started.')
-               : abd_h('Versions are recorded hourly in ' . $dir . '; the first check has not run yet.');
+    $head = $v ? abd_h('Versions of ' . abd_n((int) $v['count'], 'container') . ' are recorded in ' . $dir . ' before and after each backup. Old → new appears for updates installed after recording started.')
+               : abd_h('Versions are recorded in ' . $dir . ' before and after each backup; nothing has been recorded yet.');
     // one line that always shows the link to Appdata Backup: a tick per setting
     $item = function (string $label, string $state, string $tip): string {
         [$icon, $cls, $note] = ['ok' => ['✓', 'abd-su-ok', 'set'], 'empty' => ['○', 'abd-su-todo', 'not set'], 'other' => ['!', 'abd-su-other', 'your own script']][$state];
         return '<span class="abd-su ' . $cls . '" title="' . abd_h("$label: $note. $tip") . '"><b>' . $icon . '</b> ' . abd_h($label) . '</span>';
     };
-    $items = $item('Pre-run script', $st['pre'], 'Records versions before each backup.')
-           . $item('Post-run script', $st['post'], 'Logs the updates the backup installed.')
+    $items = $item('Pre-run script', $st['pre'], 'Records the versions each backup is made from.')
+           . $item('Post-run script', $st['post'], 'Records the versions the backup updated to, for old → new.')
            . $item('Include extra files', $st['include'] ? 'ok' : 'empty', 'Keeps the record in every backup set.');
     $state = $st['complete'] ? '<span class="abd-su-done" title="Nothing to do: Appdata Backup runs the recorder before and after each backup and keeps the record in every set.">✓ All set up</span>'
            : ($st['done'] ? '' : abd_setup_button());

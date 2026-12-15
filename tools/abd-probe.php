@@ -150,8 +150,10 @@ function abd_n(int $n, string $one, ?string $many = null): string
      ABD_VERSIONS/current.json  every container: image, tag, image ID, version
      ABD_VERSIONS/history.json  every change of image ID, old -> new, dated
 
-   scripts/record_versions.php refreshes both hourly (cron, minute 50, so the
-   record is current before an on-the-hour backup). Files are only rewritten
+   scripts/record_versions.php refreshes both. It runs as Appdata Backup's
+   pre-run script (the versions the backup is made from) and post-run script
+   (the versions its updates installed), and once at plugin install as a
+   baseline. There is no timer. Files are only rewritten
    when something changed, to spare the flash drive. Add the folder to Appdata
    Backup's "Include extra files" and each set records what it was made from.
    These two files are the only thing the plugin writes outside /tmp. */
@@ -259,7 +261,7 @@ function abd_record_versions(array $snap, int $now, string $dir = ABD_VERSIONS):
     $events = abd_diff_versions($old, $snap, $now);
     if ($old !== $snap) {
         abd_write_json_atomic("$dir/current.json", [
-            'about' => 'Container image versions, written by the Appdata Backup Dashboard plugin. Updated hourly when something changes.',
+            'about' => 'Container image versions, written by the Appdata Backup Dashboard plugin. Updated before and after each Appdata Backup run when something changed.',
             'recorded' => date('c', $now), 'containers' => $snap,
         ]);
     }
@@ -288,7 +290,7 @@ function abd_read_versions(string $dir = ABD_VERSIONS): ?array
 
 /**
  * The change recorded for $name closest after $ts (an update installed during
- * a run is seen by the next hourly check), within $window seconds.
+ * a run is seen by the post-run script), within $window seconds.
  */
 function abd_version_change(?array $v, string $name, int $ts, int $window = 86400): ?array
 {
@@ -2059,15 +2061,15 @@ function abd_versions_note(array $m): string
     $dir = $v['dir'] ?? ABD_VERSIONS;
     $st = abd_ab_setup_status($cfg, $dir);
     $mono = fn(string $str) => '<span class="abd-mono">' . abd_h($str) . '</span>';
-    $head = $v ? abd_h('Versions of ' . abd_n((int) $v['count'], 'container') . ' are recorded in ' . $dir . ' (checked hourly). Old → new appears for updates installed after recording started.')
-               : abd_h('Versions are recorded hourly in ' . $dir . '; the first check has not run yet.');
+    $head = $v ? abd_h('Versions of ' . abd_n((int) $v['count'], 'container') . ' are recorded in ' . $dir . ' before and after each backup. Old → new appears for updates installed after recording started.')
+               : abd_h('Versions are recorded in ' . $dir . ' before and after each backup; nothing has been recorded yet.');
     // one line that always shows the link to Appdata Backup: a tick per setting
     $item = function (string $label, string $state, string $tip): string {
         [$icon, $cls, $note] = ['ok' => ['✓', 'abd-su-ok', 'set'], 'empty' => ['○', 'abd-su-todo', 'not set'], 'other' => ['!', 'abd-su-other', 'your own script']][$state];
         return '<span class="abd-su ' . $cls . '" title="' . abd_h("$label: $note. $tip") . '"><b>' . $icon . '</b> ' . abd_h($label) . '</span>';
     };
-    $items = $item('Pre-run script', $st['pre'], 'Records versions before each backup.')
-           . $item('Post-run script', $st['post'], 'Logs the updates the backup installed.')
+    $items = $item('Pre-run script', $st['pre'], 'Records the versions each backup is made from.')
+           . $item('Post-run script', $st['post'], 'Records the versions the backup updated to, for old → new.')
            . $item('Include extra files', $st['include'] ? 'ok' : 'empty', 'Keeps the record in every backup set.');
     $state = $st['complete'] ? '<span class="abd-su-done" title="Nothing to do: Appdata Backup runs the recorder before and after each backup and keeps the record in every set.">✓ All set up</span>'
            : ($st['done'] ? '' : abd_setup_button());

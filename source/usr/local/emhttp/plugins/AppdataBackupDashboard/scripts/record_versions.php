@@ -1,7 +1,7 @@
 <?php
 /* Records container image versions to ABD_VERSIONS (see include/versions.php).
-   Run hourly by cron, and optionally as Appdata Backup's pre-run and
-   post-run script through record_versions.sh. Never fails loudly: a backup
+   Run as Appdata Backup's pre-run and post-run script through
+   record_versions.sh, and once at plugin install. Never fails loudly: a backup
    must not be held up by this. */
 declare(strict_types=1);
 require_once dirname(__DIR__) . '/include/versions.php';
