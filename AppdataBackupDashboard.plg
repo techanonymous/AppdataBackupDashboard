@@ -13,6 +13,15 @@
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="&icon;" min="7.0.0">
 
 <CHANGES>
+###2026.12.15.4###
+**Added**
+- **Set up for me** button: one click sets Appdata Backup's pre-run and
+  post-run script to the version recorder and adds the version record to
+  "Include extra files". It shows in Issues and in the Container updates
+  panel until it's done. Appdata Backup's settings are copied to
+  config.json.bak-abd-YYYYMMDD-HHMMSS first, a script you already set is
+  never replaced, and it won't run during a backup.
+
 ###2026.12.15.3###
 **Fixed**
 - **Acknowledge button** could grey out and do nothing. It now moves the
@@ -176,6 +185,7 @@ echo "50 * * * * /usr/local/emhttp/plugins/&name;/scripts/record_versions.sh >/d
 nohup /usr/local/emhttp/plugins/&name;/scripts/record_versions.sh >/dev/null 2>&amp;1 &amp;
 echo ""
 echo "Appdata Backup Dashboard &version; installed. Open Tools > Backups > Backup Dashboard."
+echo "To record container versions with each backup, press Set up for me on the dashboard."
 </INLINE>
 </FILE>
 

@@ -20,6 +20,8 @@
   function activate(t) {
     var a = t.closest('[data-abd-ack]');
     if (a) { ack(a); return true; }
+    var su = t.closest('[data-abd-setup]');
+    if (su) { setup(su); return true; }
     var j = t.closest('[data-abd-jump]');
     if (j) { jump(j.getAttribute('data-abd-jump')); return true; }
     return false;
@@ -147,40 +149,61 @@
   // Acknowledge / show again. The row moves at once; the server's answer is
   // checked properly (status AND {"ok":true}), and a hung request times out,
   // so a failure always shows on the button instead of leaving it greyed out.
-  function ack(btn) {
-    var fp = btn.getAttribute('data-abd-ack');
-    var doWhat = btn.getAttribute('data-abd-ack-do') || 'ack';
+  // POST to a plugin endpoint and resolve with its JSON reply, or reject
+  // with a readable reason (timeouts, login redirects, error replies).
+  function post(file, fields) {
     var token = root.getAttribute('data-csrf') || (window.csrf_token || '');
     var body = new URLSearchParams();
-    body.append('fp', fp);
-    body.append('do', doWhat);
-    body.append('title', btn.getAttribute('data-title') || '');
+    Object.keys(fields).forEach(function (k) { body.append(k, fields[k]); });
     body.append('csrf_token', token);
     var ctl = window.AbortController ? new AbortController() : null;
     var t = ctl ? setTimeout(function () { ctl.abort(); }, 15000) : null;
-    btn.disabled = true;
-    btn.textContent = doWhat === 'ack' ? 'Saving…' : 'Restoring…';
-    fetch(base + 'ack.php', {
+    return fetch(base + file, {
       method: 'POST', body: body, credentials: 'same-origin', redirect: 'error',
       headers: { 'X-CSRF-Token': token, 'Accept': 'application/json' },
       signal: ctl ? ctl.signal : undefined
-    })
-      .then(function (r) {
-        return r.text().then(function (txt) {
-          var j = null;
-          try { j = JSON.parse(txt); } catch (e) { /* not JSON: login page, proxy error… */ }
-          if (!r.ok || !j || j.ok !== true) {
-            throw new Error((j && j.error) || ('HTTP ' + r.status + (j ? '' : ', not a JSON reply')));
-          }
-        });
-      })
-      .then(function () {
+    }).then(function (r) {
+      return r.text().then(function (txt) {
         if (t) clearTimeout(t);
+        var j = null;
+        try { j = JSON.parse(txt); } catch (e) { /* not JSON: login page, proxy error… */ }
+        if (!r.ok || !j || j.ok !== true) {
+          throw new Error((j && j.error) || ('HTTP ' + r.status + (j ? '' : ', not a JSON reply')));
+        }
+        return j;
+      });
+    }, function (e) { if (t) clearTimeout(t); throw e; });
+  }
+
+  function setup(btn) {
+    btn.disabled = true;
+    btn.textContent = 'Setting up…';
+    post('setup.php', {})
+      .then(function (j) {
+        btn.textContent = j.changed && j.changed.length ? 'Done' : 'Already set up';
+        btn.title = j.changed && j.changed.length
+          ? 'Set ' + j.changed.join(', ') + '. Copy of the old settings: ' + j.backup
+          : 'Nothing needed changing.';
+        load(true);
+      })
+      .catch(function (e) {
+        btn.disabled = false;
+        btn.textContent = 'Failed, retry';
+        btn.title = 'Could not set up: ' + String(e && e.message || e);
+        if (window.console) console.warn('[abd] setup failed:', e);
+      });
+  }
+
+  function ack(btn) {
+    var doWhat = btn.getAttribute('data-abd-ack-do') || 'ack';
+    btn.disabled = true;
+    btn.textContent = doWhat === 'ack' ? 'Saving…' : 'Restoring…';
+    post('ack.php', { fp: btn.getAttribute('data-abd-ack'), 'do': doWhat, title: btn.getAttribute('data-title') || '' })
+      .then(function () {
         moveRow(btn, doWhat);
         load(false);
       })
       .catch(function (e) {
-        if (t) clearTimeout(t);
         btn.disabled = false;
         btn.textContent = 'Failed, retry';
         btn.title = 'Could not save: ' + String(e && e.message || e);

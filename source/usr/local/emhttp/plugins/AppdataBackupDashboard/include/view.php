@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/lib.php';
 require_once __DIR__ . '/versions.php';
+require_once __DIR__ . '/absetup.php';
 
 const ABD_SEV_LABEL = ['critical' => 'Critical', 'warning' => 'Warning', 'info' => 'Info'];
 
@@ -148,6 +149,7 @@ function abd_issues_panel(array $m): string
             ? '<button type="button" class="abd-ack" data-abd-ack="' . abd_h($i['fp']) . '" data-abd-ack-do="' . ($acked ? 'unack' : 'ack') . '" data-title="' . abd_h($i['title']) . '"'
               . ' title="' . ($acked ? 'Move back to the active list' : 'Hide this until it changes or gets worse') . '">' . ($acked ? 'Show again' : 'Acknowledge') . '</button>'
             : '';
+        if (($i['key'] ?? '') === 'ab-setup' && !$acked) $btn = abd_setup_button() . $btn;
         $when = $acked && !empty($i['acked_at']) ? '<div class="abd-issue-ack">Acknowledged ' . abd_h(date('j M', (int) $i['acked_at'])) . '</div>' : '';
         return '<div class="abd-issue' . ($acked ? ' abd-issue-acked' : '') . '"><div class="abd-issue-sev"><span class="abd-sev abd-sev-' . $i['sev'] . '">' . ABD_SEV_LABEL[$i['sev']] . '</span></div>'
              . '<div class="abd-issue-txt"><div class="abd-issue-t">' . abd_h($i['title']) . '</div><div class="abd-issue-b">' . abd_h($i['body']) . '</div>' . $when . '</div>' . $btn . '</div>';
@@ -380,21 +382,34 @@ function abd_updates_panel(array $m): string
     return abd_section(abd_h($title), $body, '', 'abd-sec-updates');
 }
 
+/** The "Set up for me" button (handled by abd.js, posts to setup.php). */
+function abd_setup_button(): string
+{
+    return '<button type="button" class="abd-ack abd-setup" data-abd-setup="1" title="Set the pre-run and post-run script and Include extra files in Appdata Backup. Its settings are copied first.">Set up for me</button>';
+}
+
 /** Where the version record is, and what is still needed for it to work fully. */
 function abd_versions_note(array $m): string
 {
     $v = $m['updates']['versions'] ?? null;
     $cfg = $m['config'] ?? [];
-    $script = '/usr/local/emhttp/plugins/AppdataBackupDashboard/scripts/record_versions.sh';
     $dir = $v['dir'] ?? ABD_VERSIONS;
+    $st = abd_ab_setup_status($cfg, $dir);
     $todo = [];
-    if (($cfg['pre_run'] ?? '') !== $script) $todo[] = 'set <span class="abd-mono">' . abd_h($script) . '</span> as Appdata Backup\'s pre-run script (and post-run, to log updates as soon as they install)';
-    $inc = false;
-    foreach ($cfg['include_files'] ?? [] as $f) if (str_starts_with(rtrim($dir, '/') . '/', rtrim((string) $f, '/') . '/')) $inc = true;
-    if (!$inc) $todo[] = 'add <span class="abd-mono">' . abd_h($dir) . '</span> to "Include extra files" so each set keeps the record';
+    $mono = fn(string $s) => '<span class="abd-mono">' . abd_h($s) . '</span>';
+    if ($st['pre'] === 'empty') $todo[] = 'set ' . $mono(ABD_RECORD_SH) . ' as Appdata Backup\'s pre-run script';
+    if ($st['post'] === 'empty') $todo[] = 'set it as the post-run script, to log updates as soon as they install';
+    if (!$st['include']) $todo[] = 'add ' . $mono($dir) . ' to "Include extra files" so each set keeps the record';
+    $other = [];
+    if ($st['pre'] === 'other') $other[] = 'pre-run';
+    if ($st['post'] === 'other') $other[] = 'post-run';
     $head = $v ? abd_h('Versions of ' . abd_n((int) $v['count'], 'container') . ' are recorded in ' . $dir . ' (checked hourly). Old → new appears for updates installed after recording started.')
                : abd_h('Versions are recorded hourly in ' . $dir . '; the first check has not run yet.');
-    return '<div class="abd-note abd-pad-x">' . $head . ($todo ? ' To tie the record to each backup, ' . implode('; ', $todo) . '.' : '') . '</div>';
+    $out = $head;
+    if ($todo) $out .= ' To tie the record to each backup, ' . implode('; ', $todo) . ', or press ' . abd_setup_button() . '.';
+    if ($other) $out .= ' ' . abd_h('Appdata Backup already has its own ' . implode(' and ', $other) . ' script, so it was left alone. To record versions too, call ')
+                      . $mono(ABD_RECORD_SH) . abd_h(' from that script.');
+    return '<div class="abd-note abd-pad-x">' . $out . '</div>';
 }
 
 function abd_step_secs(array $l, string $needle): ?int
