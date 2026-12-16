@@ -1,12 +1,16 @@
 # Appdata Backup Dashboard
 
-A read-only Unraid plugin that shows how your **Appdata Backup** backups are
+An Unraid plugin that shows how your **Appdata Backup** backups are
 doing: what's wrong, what's covered, how big the sets are, and when the backup
 share will fill up. It adds a page under **Tools › Backups › Backup Dashboard** and a
 tile on the Unraid **Dashboard** (7.2+).
 
-It is a separate plugin. It never changes Appdata Backup's settings or touches
-your backups; it only reads them.
+It is a separate plugin and only reads your backups; it never changes or
+deletes them. It changes Appdata Backup's settings in one case only: when you
+press **Set up for me**, which sets the pre-run script, post-run script and
+**Include extra files** (after saving a copy of the settings, and never
+replacing a script you already set). See
+[What it reads, and what it writes](#what-it-reads-and-what-it-writes).
 
 ![icon](icon.png)
 
@@ -72,9 +76,9 @@ Requires Unraid 7.0 or later and the Appdata Backup plugin (tested with
 
 ## What it reads, and what it writes
 
-Reads (never modifies):
+Reads:
 
-- `/boot/config/plugins/appdata.backup/config.json`, `status.json` and `appdata_backup.cron`
+- `/boot/config/plugins/appdata.backup/config.json` (changed only by **Set up for me**, below), `status.json` and `appdata_backup.cron`
 - the destination folder: `ab_YYYYMMDD_HHMMSS[-failed]` sets, their `backup.log`, `checksums.sha256` and file sizes, and loose files in its root
 - `/tmp/appdata.backup/ab.log` while a backup is running
 - `docker ps` / `docker inspect` for container mounts, images and their version labels
@@ -82,9 +86,16 @@ Reads (never modifies):
 
 Writes its own cache in `/tmp/abdashboard/` (RAM), a container version
 record on the flash drive (below), and the issues you acknowledge in
-`/boot/config/plugins/AppdataBackupDashboard/acks.json`. It changes Appdata
-Backup's `config.json` only when you press **Set up for me**, and then only
-the three fields described above, after making a copy. The **Check checksums** button runs
+`/boot/config/plugins/AppdataBackupDashboard/acks.json`.
+
+It changes Appdata Backup's `config.json` only when you press **Set up for
+me**, and then only `preRunScript` and `postRunScript` (each only if empty)
+and `includeFiles` (adds the versions folder). It first copies the file to
+`config.json.bak-abd-YYYYMMDD-HHMMSS` next to it, and refuses while a backup
+is running. Nothing else in Appdata Backup's settings or your backup sets is
+ever changed.
+
+The **Check checksums** button runs
 `sha256sum -c` inside the newest set at idle priority; it reads the files and
 writes its result to `/tmp/abdashboard/` only.
 
