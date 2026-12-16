@@ -13,6 +13,13 @@
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="&icon;" min="7.0.0">
 
 <CHANGES>
+###2026.12.16.1###
+**Fixed**
+- The README, the plugin description and the page footer said the plugin
+  never changes Appdata Backup's settings. They now say it does in one
+  case: when you press "Set up for me", which sets the pre-run and post-run
+  script and Include extra files after saving a copy of the settings.
+
 ###2026.12.16###
 **Changed**
 - Container versions are now recorded only around backups, by Appdata

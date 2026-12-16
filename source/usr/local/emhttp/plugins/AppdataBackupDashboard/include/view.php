@@ -65,8 +65,8 @@ function abd_render_page(array $m): string
         . abd_containers_panel($m)
         . abd_updates_panel($m)
         . '<div class="abd-row">' . abd_coverage_panel($m) . abd_config_panel($m) . '</div>'
-        . '<div class="abd-foot">Read-only view of Appdata Backup\'s config.json, status.json, cron file, the backup.log in each set, the destination folder and Docker. '
-        . 'Nothing is changed. Folder sizes come from a background scan'
+        . '<div class="abd-foot">Reads Appdata Backup\'s config.json, status.json, cron file, the backup.log in each set, the destination folder and Docker. '
+        . 'Backups are never changed, and Appdata Backup\'s settings only when you press "Set up for me" (a copy is saved first). Folder sizes come from a background scan'
         . (!empty($m['coverage']['sizes_at']) ? ' taken ' . abd_h(abd_ago((int) $m['coverage']['sizes_at'], $m['generated'])) : ' that has not finished yet')
         . '.</div></div>';
 }
