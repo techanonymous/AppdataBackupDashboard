@@ -84,9 +84,15 @@ function abd_build_model(array $env): array
             if ($live && $live['target'] && rtrim($live['target'], '/') === $s['path']) $log = $live;
         }
         $st = $statusSets[$s['date']] ?? null;
+        // Run outcome mirrors Appdata Backup's own verdict, not every red line:
+        // AB itself calls a run failed (renamed -failed dir, status.json, or its
+        // "RETENTION WILL NOT BE CHECKED" marker), or errors something outside the
+        // image update. An update-phase ❌ after all archives were written is a
+        // warning about a best-effort convenience, not a failed backup.
+        $hard = $log ? array_values(array_filter($log['errors'], fn($e) => ($e['kind'] ?? 'run') !== 'update')) : [];
         $state = 'ok';
         if ($s['failed_dir'] || ($st && ($st['state'] ?? '') !== 'ok' && ($st['state'] ?? '') !== '')) $state = 'failed';
-        elseif ($log && $log['errors']) $state = 'failed';
+        elseif ($log && ($log['ab_failed'] || $hard)) $state = 'failed';
         elseif ($log && !$log['done']) $state = ($i === 0 && $m['running']) ? 'running' : 'incomplete';
         elseif (!$log && !$files['has_log']) $state = ($i === 0 && $m['running']) ? 'running' : 'unknown';
 
@@ -105,6 +111,7 @@ function abd_build_model(array $env): array
             'xml' => $files['xml'], 'checksum_lines' => $files['checksum_lines'],
             'type' => $scheduled ? 'Scheduled' : 'Manual',
             'log' => $log,
+            'soft_errors' => ($state === 'ok' && $log && $log['errors']) ? $log['errors'] : [],
             'selected' => count($files['archives']),
             'warnings' => $log ? count($log['warnings']) : null,
             'errors' => $log ? count($log['errors']) : null,
@@ -315,6 +322,7 @@ function abd_latest_summary(array $s, array $cfg, ?array $sizes): array
         'flash' => $s['flash'], 'flash_size' => $s['flash_size'], 'xml' => $s['xml'],
         'rows' => array_values($rows), 'downtime_total' => $downtime,
         'warnings' => $log['warnings'] ?? [], 'errors' => $log['errors'] ?? [], 'benign' => $log['benign'] ?? 0,
+        'soft_errors' => $s['soft_errors'] ?? [], 'ab_failed' => $log['ab_failed'] ?? false,
         'updated' => $log['updated'] ?? [], 'updates_planned' => $log['updates_planned'] ?? [],
         'checksums_logged' => $log['checksums'] ?? null, 'checksum_lines' => $s['checksum_lines'],
         'retention' => $log['retention'] ?? null, 'vm_meta_warning' => $log['vm_meta_warning'] ?? false,

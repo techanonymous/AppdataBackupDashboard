@@ -90,14 +90,26 @@ function abd_issues(array $m, array $sets, int $now): array
     if ($latest) {
         if ($latest['state'] === 'failed') {
             $first = $latest['errors'][0]['msg'] ?? 'The run was marked as failed.';
-            $out[] = abd_issue('critical', 'last-failed', 'Last backup failed',
-                $latest['name'] . ' finished with ' . abd_n(count($latest['errors']), 'error') . '. First: ' . $first);
+            $body = $latest['name'] . ' finished with ' . abd_n(count($latest['errors']), 'error') . '. First: ' . $first;
+            if (!empty($latest['ab_failed'])) $body .= ' Appdata Backup flagged the run itself and skipped retention for this set.';
+            $out[] = abd_issue('critical', 'last-failed', 'Last backup failed', $body);
         } elseif ($latest['state'] === 'incomplete') {
             $out[] = abd_issue('critical', 'last-incomplete', 'Last backup did not finish',
                 $latest['name'] . ' has no "DONE" line in its log and no backup is running. It may have been interrupted, for example by a reboot.');
         } elseif ($latest['state'] === 'running') {
             $out[] = abd_issue('info', 'running', 'A backup is running now',
                 'Started ' . abd_date((int) $latest['start']) . '. Containers are being stopped and started one by one. Figures update when it finishes.');
+        } elseif (!empty($latest['soft_errors'])) {
+            // Backup completed; only the best-effort image update after it failed.
+            $seen = [];
+            foreach ($latest['soft_errors'] as $e) {
+                $who = (string) ($e['who'] ?? 'a container');
+                if (isset($seen[$who])) continue;
+                $seen[$who] = true;
+                $out[] = abd_issue('warning', 'update-failed-' . $who, $who . ': image update did not apply',
+                    $e['msg'] . ' The backup itself is fine: ' . $latest['name']
+                    . ' finished and Appdata Backup counted the run as successful — image updates run after the archives are written and will be retried next run.');
+            }
         }
         foreach ($latest['rows'] as $r) {
             if ($r['start_ok'] === false) {

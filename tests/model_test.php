@@ -96,6 +96,24 @@ eq($m['latest']['state'], 'failed', 'failed state from error line');
 eq(keys($m)['last-failed'] ?? null, 'critical', 'last failed critical');
 ok(str_starts_with($m['status']['summary'], "Last night's backup failed"), 'failed summary');
 
+// ---- only the image update failed: run is ok, containers get a warning each
+[$env, $root] = fx_build(['latest_log' => fn($l) => $l . "[14.12.2026 02:40:00][❌][prowlarr] Updating 'prowlarr' may have failed: it still runs the same image and Unraid still lists an update for it. Either the pull failed before it began (is the registry reachable?) or the registry published a newer image during the update.\n"]);
+$m = abd_build_model($env);
+fx_cleanup($root);
+eq($m['latest']['state'], 'ok', 'update-only error keeps the set ok');
+eq(keys($m)['update-failed-prowlarr'] ?? null, 'warning', 'update failure warns');
+ok(!isset(keys($m)['last-failed']), 'update-only error is not last-failed');
+ok(!str_starts_with($m['status']['summary'], "Last night's backup failed"), 'summary does not call it failed');
+
+// ---- Appdata Backup's own marker fails the run even with no ❌ lines
+[$env, $root] = fx_build(['latest_log' => fn($l) => $l . "[14.12.2026 02:35:00][⚠️][Main] An error occurred during backup! RETENTION WILL NOT BE CHECKED! Please review the log. If you need further assistance, ask in the support forum.\n"]);
+$m = abd_build_model($env);
+fx_cleanup($root);
+eq($m['latest']['state'], 'failed', 'AB marker fails the run');
+eq(keys($m)['last-failed'] ?? null, 'critical', 'marker run is critical');
+$byk = array_column($m['issues'], null, 'key');
+ok(str_contains($byk['last-failed']['body'] ?? '', 'skipped retention'), 'critical mentions skipped retention');
+
 // ---- interrupted run (no DONE, nothing running)
 [$env, $root] = fx_build(['latest_log' => fn($l) => preg_replace('/^.*(DONE!|❤️).*$\n?/mu', '', $l)]);
 $m = abd_build_model($env);

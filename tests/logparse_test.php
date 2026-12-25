@@ -52,4 +52,16 @@ $v = abd_parse_log("[14.12.2026 01:00:00][ℹ️][vaultwarden] Verifying backup.
 eq($v['containers']['vaultwarden']['verify'], 'ok', 'verify ok');
 $v = abd_parse_log("[14.12.2026 01:00:05][❌][vaultwarden] Verification failed: files differ\n");
 eq($v['containers']['vaultwarden']['verify'], 'failed', 'verify failed');
+
+// Update-phase errors are tagged 'update'; anything data-shaped stays 'run'
+$upd = abd_parse_log("[14.12.2026 02:00:29][❌][prowlarr] Updating 'prowlarr' may have failed: it still runs the same image and Unraid still lists an update for it. Either the pull failed before it began (is the registry reachable?) or the registry published a newer image during the update.\n");
+eq($upd['errors'][0]['kind'] ?? '', 'update', 'image-update error tagged update');
+eq($upd['ab_failed'], false, 'no failure marker, ab_failed false');
+eq(abd_parse_log("[14.12.2026 02:31:30][❌][Main] Archive for Strata could not be written\n")['errors'][0]['kind'] ?? '', 'run', 'archive error is a run error');
+eq(abd_parse_log("[14.12.2026 02:31:30][❌][Main] Updating failed: no space left on device\n")['errors'][0]['kind'] ?? '', 'run', 'update error mentioning space is still a run error');
+
+// Appdata Backup's own failure verdict line (a ⚠️, not a ❌) sets ab_failed
+$mk = abd_parse_log("[23.12.2026 02:29:38][⚠️][Main] An error occurred during backup! RETENTION WILL NOT BE CHECKED! Please review the log. If you need further assistance, ask in the support forum.\n");
+eq($mk['ab_failed'], true, 'retention-skipped marker sets ab_failed');
+
 done();

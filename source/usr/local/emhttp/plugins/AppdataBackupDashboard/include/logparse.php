@@ -28,11 +28,20 @@ function abd_severity(string $emoji): string
     return 'info';
 }
 
+/** Is this error about the best-effort image update that Appdata Backup does
+ *  AFTER all archives are written, rather than about the backup data itself?
+ *  Any data-shaped word in the message means it is not update-only. */
+function abd_update_phase_error(string $msg): bool
+{
+    if (preg_match('/archiv|checksum|backup|writ|disk|space|stop|restart|restor/i', $msg)) return false;
+    return (bool) preg_match('/updat/i', $msg);
+}
+
 /** Parse log text. $limit caps how many issue lines are kept. */
 function abd_parse_log(string $text, int $limit = 200): array
 {
     $r = [
-        'lines' => 0, 'start' => null, 'end' => null, 'done' => false,
+        'lines' => 0, 'start' => null, 'end' => null, 'done' => false, 'ab_failed' => false,
         'source' => null, 'target' => null, 'method' => null,
         'selected' => [], 'containers' => [], 'steps' => [],
         'warnings' => [], 'errors' => [], 'benign' => 0,
@@ -60,7 +69,11 @@ function abd_parse_log(string $text, int $limit = 200): array
             if (abd_benign_warning($msg)) $r['benign']++;
             else {
                 $key = $sev === 'error' ? 'errors' : 'warnings';
-                if (count($r[$key]) < $limit) $r[$key][] = ['ts' => $ts, 'who' => $name ?? 'Main', 'msg' => $msg];
+                if (count($r[$key]) < $limit) {
+                    $entry = ['ts' => $ts, 'who' => $name ?? 'Main', 'msg' => $msg];
+                    if ($sev === 'error') $entry['kind'] = abd_update_phase_error($msg) ? 'update' : 'run';
+                    $r[$key][] = $entry;
+                }
                 if ($ctx === 'Main' && str_contains($msg, 'VM manager is disabled')) $r['vm_meta_warning'] = true;
             }
         }
@@ -71,6 +84,8 @@ function abd_parse_log(string $text, int $limit = 200): array
                 $r['steps'][] = ['n' => (int) $x[1], 'of' => (int) $x[2], 'name' => $step, 'ts' => $ts];
             } elseif (str_starts_with($msg, 'DONE!')) {
                 $r['done'] = true;
+            } elseif (str_contains($msg, 'RETENTION WILL NOT BE CHECKED')) {
+                $r['ab_failed'] = true;    // Appdata Backup's own failure verdict
             } elseif (preg_match('/^Backing up from: (.+)$/', $msg, $x)) {
                 $r['source'] = $x[1];
             } elseif (preg_match('/^Backing up to: (.+)$/', $msg, $x)) {
