@@ -48,7 +48,10 @@ destination over 90% full, gaps between kept sets, warnings in the last log,
 verification off or failed, checksums missing or not matching, containers not
 in the last backup, appdata folders not in any backup, stop-only containers
 whose data isn't backed up, flash zips piling up in the destination root, the
-VM-metadata warning, long container downtime and empty archives.
+VM-metadata warning, long container downtime and empty archives. A failed
+container image update is never one of these criticals: it happens after the
+archives are written, so it is reported as a warning and the run still counts
+as a successful backup.
 
 ## Install
 

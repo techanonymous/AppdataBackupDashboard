@@ -13,6 +13,15 @@
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="&icon;" min="7.0.0">
 
 <CHANGES>
+###2026.12.26###
+**Changed**
+- A failed container image update no longer marks the run as a failed
+  backup. The update happens after all archives are written, so it is now
+  a per-container warning ("image update did not apply") and the set stays
+  successful — matching what Appdata Backup itself decides. Runs that
+  Appdata Backup marks failed (a set renamed to -failed, or the log line
+  saying an error occurred and retention was skipped) are still critical.
+
 ###2026.12.16.1###
 **Fixed**
 - The README, the plugin description and the page footer said the plugin
