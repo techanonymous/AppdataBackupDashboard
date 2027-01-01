@@ -13,6 +13,16 @@
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="&icon;" min="7.0.0">
 
 <CHANGES>
+###2027.01.01###
+**Added**
+- Issues now show how long they have been there. Warnings are recomputed
+  live and clear themselves when the situation does, which left "is this
+  stale?" impossible to answer — an active issue that has been showing
+  longer than a day now carries a "Seen since" date line. The first
+  sighting of each issue is kept in seen.json on the flash drive next to
+  acks.json (written a few times a day at most); an issue that has been
+  gone for two weeks counts as new when it comes back.
+
 ###2026.12.26###
 **Changed**
 - A failed container image update no longer marks the run as a failed
