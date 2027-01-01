@@ -2023,12 +2023,27 @@ function abd_bars_panel(array $m): string
     $sets = array_reverse(array_slice($m['sets'], 0, 10));
     if (!$sets) return '';
     $max = max(array_map(fn($s) => $s['size'], $sets)) ?: 1;
+    // Ten bars never fit "358 GB" above each one: label with bare numbers and
+    // show the shared unit once in the corner. Hovering a bar gives the full
+    // figures (the table next to it has them per set anyway).
+    $div = $max >= 1e12 ? 1e12 : 1e9;
+    $unit = $div > 1e9 ? 'TB' : 'GB';
     $bars = ''; $labels = '';
-    foreach ($sets as $s) {
+    foreach ($sets as $k => $s) {
         $cls = $s['state'] !== 'ok' ? 'abd-day-failed' : ($s['type'] === 'Scheduled' ? 'abd-day-scheduled' : 'abd-day-manual');
-        $bars .= '<div class="abd-bcol"><div class="abd-bval">' . abd_h(abd_bytes($s['size'], 0)) . '</div><div class="abd-bbar ' . $cls . '" style="height:'
-               . max(2, (int) round($s['size'] / $max * 150)) . 'px" title="' . abd_h($s['name']) . '"></div></div>';
-        $labels .= '<div class="abd-blab">' . abd_h(date('j M', (int) $s['ts'])) . '<br>' . abd_h(abd_dur($s['duration'])) . '</div>';
+        $dur = abd_dur($s['duration']);
+        $tip = $s['name'] . ' · ' . abd_bytes($s['size']) . ($dur !== '—' ? ' · ' . $dur : '');
+        $bars .= '<div class="abd-bcol"><div class="abd-bval">' . number_format($s['size'] / $div, $div > 1e9 ? 1 : 0) . '</div><div class="abd-bbar ' . $cls . '" style="height:'
+               . max(2, (int) round($s['size'] / $max * 150)) . 'px" title="' . abd_h($tip) . '"></div></div>';
+        // Day numbers on the axis (the range caption below carries the months,
+        // day 1 names its month). Duration gets the compact 1:18 / 45m form.
+        $day = (int) date('j', (int) $s['ts']);
+        $when = $day === 1 ? date('j M', (int) $s['ts']) : (string) $day;
+        $d = $s['duration'];
+        $cd = $d === null ? '—' : ($d >= 86400 ? intdiv($d, 86400) . 'd'
+              : ($d >= 3600 ? intdiv($d, 3600) . ':' . sprintf('%02d', intdiv($d % 3600, 60))
+              : ($d >= 60 ? intdiv($d, 60) . 'm' : $d . 's')));
+        $labels .= '<div class="abd-blab">' . abd_h($when) . '<br>' . abd_h($cd) . '</div>';
     }
     $note = '';
     $first = $sets[0]; $last = end($sets);
@@ -2036,7 +2051,8 @@ function abd_bars_panel(array $m): string
         $note = '<div class="abd-note">Set size changed by ' . abd_h(abd_delta($last['size'] - $first['size'])) . ' between ' . abd_h(date('j M', (int) $first['ts']))
               . ' and ' . abd_h(date('j M', (int) $last['ts'])) . ', usually because exclusions or containers changed.</div>';
     }
-    return abd_section('Set size &amp; duration', '<div class="abd-pad"><div class="abd-bars">' . $bars . '</div><div class="abd-blabs">' . $labels . '</div>' . $note . '</div>', 'abd-side');
+    $cap = '<div class="abd-bcap">' . abd_h(date('j M', (int) $first['ts']) . ' – ' . date('j M', (int) $last['ts']) . ' · hover a bar for size and duration') . '</div>';
+    return abd_section('Set size &amp; duration', '<div class="abd-pad"><div class="abd-bars"><div class="abd-bunit">' . $unit . '</div>' . $bars . '</div><div class="abd-blabs">' . $labels . '</div>' . $cap . $note . '</div>', 'abd-side');
 }
 
 function abd_containers_panel(array $m): string

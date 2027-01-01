@@ -13,6 +13,14 @@
 <PLUGIN name="&name;" author="&author;" version="&version;" launch="&launch;" pluginURL="&pluginURL;" icon="&icon;" min="7.0.0">
 
 <CHANGES>
+###2027.01.01.1###
+**Fixed**
+- The Set size &amp; duration chart no longer overlaps its own labels in the
+  narrow side panel. Bar labels are bare numbers with the unit (GB/TB)
+  shown once in the corner, the axis carries day numbers with a compact
+  duration (1:18) under each, and a caption names the date range.
+  Hovering a bar gives the set name with its full size and duration.
+
 ###2027.01.01###
 **Added**
 - Issues now show how long they have been there. Warnings are recomputed
