@@ -144,13 +144,17 @@ function abd_kpis(array $m): string
 function abd_issues_panel(array $m): string
 {
     $rows = '';
-    $row = function (array $i, bool $acked): string {
+    $row = function (array $i, bool $acked) use ($m): string {
         $btn = isset($i['fp']) && ($i['key'] ?? '') !== 'running'
             ? '<button type="button" class="abd-ack" data-abd-ack="' . abd_h($i['fp']) . '" data-abd-ack-do="' . ($acked ? 'unack' : 'ack') . '" data-title="' . abd_h($i['title']) . '"'
               . ' title="' . ($acked ? 'Move back to the active list' : 'Hide this until it changes or gets worse') . '">' . ($acked ? 'Show again' : 'Acknowledge') . '</button>'
             : '';
         if (($i['key'] ?? '') === 'ab-setup' && !$acked) $btn = abd_setup_button() . $btn;
         $when = $acked && !empty($i['acked_at']) ? '<div class="abd-issue-ack">Acknowledged ' . abd_h(date('j M', (int) $i['acked_at'])) . '</div>' : '';
+        // How long the warning has been showing. Issues are recomputed live, so
+        // "today" means it just appeared and says nothing; older ones are dated.
+        if (!$acked && !empty($i['seen_first']) && date('Y-m-d', (int) $i['seen_first']) !== date('Y-m-d', (int) $m['generated']))
+            $when .= '<div class="abd-issue-ack">Seen since ' . abd_h(date('j M', (int) $i['seen_first'])) . '</div>';
         return '<div class="abd-issue' . ($acked ? ' abd-issue-acked' : '') . '"><div class="abd-issue-sev"><span class="abd-sev abd-sev-' . $i['sev'] . '">' . ABD_SEV_LABEL[$i['sev']] . '</span></div>'
              . '<div class="abd-issue-txt"><div class="abd-issue-t">' . abd_h($i['title']) . '</div><div class="abd-issue-b">' . abd_h($i['body']) . '</div>' . $when . '</div>' . $btn . '</div>';
     };

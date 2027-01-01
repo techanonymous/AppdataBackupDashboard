@@ -51,7 +51,10 @@ whose data isn't backed up, flash zips piling up in the destination root, the
 VM-metadata warning, long container downtime and empty archives. A failed
 container image update is never one of these criticals: it happens after the
 archives are written, so it is reported as a warning and the run still counts
-as a successful backup.
+as a successful backup. Every issue is recomputed live from the current
+server state, so it disappears as soon as the situation does; issues that
+have been showing for more than a day carry a *Seen since* date so you can
+tell a fresh problem from an old one you are living with.
 
 ## Install
 
@@ -88,8 +91,9 @@ Reads:
 - the appdata source folders, sized by `du` in the background at idle CPU and I/O priority, at most every six hours
 
 Writes its own cache in `/tmp/abdashboard/` (RAM), a container version
-record on the flash drive (below), and the issues you acknowledge in
-`/boot/config/plugins/AppdataBackupDashboard/acks.json`.
+record on the flash drive (below), the issues you acknowledge in
+`/boot/config/plugins/AppdataBackupDashboard/acks.json`, and when each
+issue was first seen in `seen.json` next to it (a few writes a day at most).
 
 It changes Appdata Backup's `config.json` only when you press **Set up for
 me**, and then only `preRunScript` and `postRunScript` (each only if empty)

@@ -59,6 +59,73 @@ function abd_apply_acks(array $issues, array $acks): array
     return [$active, $acked];
 }
 
+/* ---- first seen
+   Issues are recomputed live on every model build, so they clear themselves
+   the moment the situation does. To answer "how long has this been showing"
+   each fingerprint's first sighting is kept on flash in seen.json. Entries
+   untouched for ABD_SEEN_KEEP are pruned, and a fingerprint that comes back
+   after being absent for ABD_SEEN_FRESH counts as a new sighting; an ongoing
+   issue has its last-seen touched at most every ABD_SEEN_TOUCH, so a reboot
+   that skips rebuilds never resets a first-seen date. Written only by model
+   rebuilds (cache.php); the CLI probe builds env without 'seen_file' and
+   therefore stays read-only. */
+
+const ABD_SEEN        = '/boot/config/plugins/AppdataBackupDashboard/seen.json';
+const ABD_SEEN_TOUCH  = 43200;     // rewrite last-seen at most every 12 h
+const ABD_SEEN_FRESH  = 1209600;   // absent 14+ days => a new sighting
+const ABD_SEEN_KEEP   = 7776000;   // drop entries untouched for 90 days
+
+/** fp => ['first' => ts, 'last' => ts, 'title' => ...] */
+function abd_read_seen(string $file = ABD_SEEN): array
+{
+    $j = abd_read_json($file);
+    return is_array($j['seen'] ?? null) ? $j['seen'] : [];
+}
+
+/** Atomically store the first-seen record. */
+function abd_write_seen(array $store, string $file = ABD_SEEN): bool
+{
+    $dir = dirname($file);
+    if (!is_dir($dir) && !@mkdir($dir, 0755, true)) return false;
+    $tmp = $file . '.tmp';
+    if (@file_put_contents($tmp, json_encode(['seen' => (object) $store], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE) . "\n") === false) return false;
+    return @rename($tmp, $file);
+}
+
+/**
+ * Give every issue a 'seen_first' timestamp against the record in $store
+ * and return [active, acknowledged, newStore]. Writes the store to $file
+ * only when something actually changed (new sighting, due touch, or prune),
+ * so a busy dashboard still writes flash at most a couple of times a day.
+ */
+function abd_track_seen(array $active, array $acked, array $store, int $now, ?string $file = null): array
+{
+    $dirty = false;
+    $lists = [&$active, &$acked];
+    foreach ($lists as &$list) {
+        foreach ($list as &$i) {
+            $fp = (string) ($i['fp'] ?? '');
+            if ($fp === '' || ($i['key'] ?? '') === 'running') continue;
+            $e = $store[$fp] ?? null;
+            if ($e === null || $now - (int) ($e['last'] ?? 0) > ABD_SEEN_FRESH) {
+                $store[$fp] = ['first' => $now, 'last' => $now, 'title' => (string) ($i['title'] ?? '')];
+                $dirty = true;
+            } elseif ($now - (int) ($e['last'] ?? 0) > ABD_SEEN_TOUCH) {
+                $store[$fp]['last'] = $now;
+                $dirty = true;
+            }
+            $i['seen_first'] = (int) $store[$fp]['first'];
+        }
+        unset($i);
+    }
+    unset($list, $lists);
+    foreach ($store as $fp => $e) {
+        if ($now - (int) ($e['last'] ?? 0) > ABD_SEEN_KEEP) { unset($store[$fp]); $dirty = true; }
+    }
+    if ($file !== null && $dirty) abd_write_seen($store, $file);
+    return [$active, $acked, $store];
+}
+
 function abd_list_names(array $names, int $max = 6): string
 {
     $names = array_values($names);

@@ -4,8 +4,9 @@ declare(strict_types=1);
 /* Appdata Backup Dashboard - shared helpers.
    Formatting and small utilities only. Nothing here touches the filesystem
    except abd_read_json(). The plugin writes only its cache in /tmp/abdashboard
-   its container version record (include/versions.php) and acknowledged
-   issues (acks.json, via ack.php). Appdata Backup's config.json is changed
+   its container version record (include/versions.php), acknowledged
+   issues (acks.json, via ack.php) and the issue first-seen record
+   (seen.json, written by model rebuilds). Appdata Backup's config.json is changed
    only by the "Set up for me" button (include/absetup.php, setup.php). */
 
 
@@ -412,11 +413,20 @@ function abd_severity(string $emoji): string
     return 'info';
 }
 
+/** Is this error about the best-effort image update that Appdata Backup does
+ *  AFTER all archives are written, rather than about the backup data itself?
+ *  Any data-shaped word in the message means it is not update-only. */
+function abd_update_phase_error(string $msg): bool
+{
+    if (preg_match('/archiv|checksum|backup|writ|disk|space|stop|restart|restor/i', $msg)) return false;
+    return (bool) preg_match('/updat/i', $msg);
+}
+
 /** Parse log text. $limit caps how many issue lines are kept. */
 function abd_parse_log(string $text, int $limit = 200): array
 {
     $r = [
-        'lines' => 0, 'start' => null, 'end' => null, 'done' => false,
+        'lines' => 0, 'start' => null, 'end' => null, 'done' => false, 'ab_failed' => false,
         'source' => null, 'target' => null, 'method' => null,
         'selected' => [], 'containers' => [], 'steps' => [],
         'warnings' => [], 'errors' => [], 'benign' => 0,
@@ -444,7 +454,11 @@ function abd_parse_log(string $text, int $limit = 200): array
             if (abd_benign_warning($msg)) $r['benign']++;
             else {
                 $key = $sev === 'error' ? 'errors' : 'warnings';
-                if (count($r[$key]) < $limit) $r[$key][] = ['ts' => $ts, 'who' => $name ?? 'Main', 'msg' => $msg];
+                if (count($r[$key]) < $limit) {
+                    $entry = ['ts' => $ts, 'who' => $name ?? 'Main', 'msg' => $msg];
+                    if ($sev === 'error') $entry['kind'] = abd_update_phase_error($msg) ? 'update' : 'run';
+                    $r[$key][] = $entry;
+                }
                 if ($ctx === 'Main' && str_contains($msg, 'VM manager is disabled')) $r['vm_meta_warning'] = true;
             }
         }
@@ -455,6 +469,8 @@ function abd_parse_log(string $text, int $limit = 200): array
                 $r['steps'][] = ['n' => (int) $x[1], 'of' => (int) $x[2], 'name' => $step, 'ts' => $ts];
             } elseif (str_starts_with($msg, 'DONE!')) {
                 $r['done'] = true;
+            } elseif (str_contains($msg, 'RETENTION WILL NOT BE CHECKED')) {
+                $r['ab_failed'] = true;    // Appdata Backup's own failure verdict
             } elseif (preg_match('/^Backing up from: (.+)$/', $msg, $x)) {
                 $r['source'] = $x[1];
             } elseif (preg_match('/^Backing up to: (.+)$/', $msg, $x)) {
@@ -891,6 +907,73 @@ function abd_apply_acks(array $issues, array $acks): array
     return [$active, $acked];
 }
 
+/* ---- first seen
+   Issues are recomputed live on every model build, so they clear themselves
+   the moment the situation does. To answer "how long has this been showing"
+   each fingerprint's first sighting is kept on flash in seen.json. Entries
+   untouched for ABD_SEEN_KEEP are pruned, and a fingerprint that comes back
+   after being absent for ABD_SEEN_FRESH counts as a new sighting; an ongoing
+   issue has its last-seen touched at most every ABD_SEEN_TOUCH, so a reboot
+   that skips rebuilds never resets a first-seen date. Written only by model
+   rebuilds (cache.php); the CLI probe builds env without 'seen_file' and
+   therefore stays read-only. */
+
+const ABD_SEEN        = '/boot/config/plugins/AppdataBackupDashboard/seen.json';
+const ABD_SEEN_TOUCH  = 43200;     // rewrite last-seen at most every 12 h
+const ABD_SEEN_FRESH  = 1209600;   // absent 14+ days => a new sighting
+const ABD_SEEN_KEEP   = 7776000;   // drop entries untouched for 90 days
+
+/** fp => ['first' => ts, 'last' => ts, 'title' => ...] */
+function abd_read_seen(string $file = ABD_SEEN): array
+{
+    $j = abd_read_json($file);
+    return is_array($j['seen'] ?? null) ? $j['seen'] : [];
+}
+
+/** Atomically store the first-seen record. */
+function abd_write_seen(array $store, string $file = ABD_SEEN): bool
+{
+    $dir = dirname($file);
+    if (!is_dir($dir) && !@mkdir($dir, 0755, true)) return false;
+    $tmp = $file . '.tmp';
+    if (@file_put_contents($tmp, json_encode(['seen' => (object) $store], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE) . "\n") === false) return false;
+    return @rename($tmp, $file);
+}
+
+/**
+ * Give every issue a 'seen_first' timestamp against the record in $store
+ * and return [active, acknowledged, newStore]. Writes the store to $file
+ * only when something actually changed (new sighting, due touch, or prune),
+ * so a busy dashboard still writes flash at most a couple of times a day.
+ */
+function abd_track_seen(array $active, array $acked, array $store, int $now, ?string $file = null): array
+{
+    $dirty = false;
+    $lists = [&$active, &$acked];
+    foreach ($lists as &$list) {
+        foreach ($list as &$i) {
+            $fp = (string) ($i['fp'] ?? '');
+            if ($fp === '' || ($i['key'] ?? '') === 'running') continue;
+            $e = $store[$fp] ?? null;
+            if ($e === null || $now - (int) ($e['last'] ?? 0) > ABD_SEEN_FRESH) {
+                $store[$fp] = ['first' => $now, 'last' => $now, 'title' => (string) ($i['title'] ?? '')];
+                $dirty = true;
+            } elseif ($now - (int) ($e['last'] ?? 0) > ABD_SEEN_TOUCH) {
+                $store[$fp]['last'] = $now;
+                $dirty = true;
+            }
+            $i['seen_first'] = (int) $store[$fp]['first'];
+        }
+        unset($i);
+    }
+    unset($list, $lists);
+    foreach ($store as $fp => $e) {
+        if ($now - (int) ($e['last'] ?? 0) > ABD_SEEN_KEEP) { unset($store[$fp]); $dirty = true; }
+    }
+    if ($file !== null && $dirty) abd_write_seen($store, $file);
+    return [$active, $acked, $store];
+}
+
 function abd_list_names(array $names, int $max = 6): string
 {
     $names = array_values($names);
@@ -922,14 +1005,26 @@ function abd_issues(array $m, array $sets, int $now): array
     if ($latest) {
         if ($latest['state'] === 'failed') {
             $first = $latest['errors'][0]['msg'] ?? 'The run was marked as failed.';
-            $out[] = abd_issue('critical', 'last-failed', 'Last backup failed',
-                $latest['name'] . ' finished with ' . abd_n(count($latest['errors']), 'error') . '. First: ' . $first);
+            $body = $latest['name'] . ' finished with ' . abd_n(count($latest['errors']), 'error') . '. First: ' . $first;
+            if (!empty($latest['ab_failed'])) $body .= ' Appdata Backup flagged the run itself and skipped retention for this set.';
+            $out[] = abd_issue('critical', 'last-failed', 'Last backup failed', $body);
         } elseif ($latest['state'] === 'incomplete') {
             $out[] = abd_issue('critical', 'last-incomplete', 'Last backup did not finish',
                 $latest['name'] . ' has no "DONE" line in its log and no backup is running. It may have been interrupted, for example by a reboot.');
         } elseif ($latest['state'] === 'running') {
             $out[] = abd_issue('info', 'running', 'A backup is running now',
                 'Started ' . abd_date((int) $latest['start']) . '. Containers are being stopped and started one by one. Figures update when it finishes.');
+        } elseif (!empty($latest['soft_errors'])) {
+            // Backup completed; only the best-effort image update after it failed.
+            $seen = [];
+            foreach ($latest['soft_errors'] as $e) {
+                $who = (string) ($e['who'] ?? 'a container');
+                if (isset($seen[$who])) continue;
+                $seen[$who] = true;
+                $out[] = abd_issue('warning', 'update-failed-' . $who, $who . ': image update did not apply',
+                    $e['msg'] . ' The backup itself is fine: ' . $latest['name']
+                    . ' finished and Appdata Backup counted the run as successful — image updates run after the archives are written and will be retried next run.');
+            }
         }
         foreach ($latest['rows'] as $r) {
             if ($r['start_ok'] === false) {
@@ -1167,6 +1262,8 @@ function abd_live_env(): array
         'verify_dir' => ABD_CACHE,
         'versions'   => abd_read_versions(),
         'acks'       => abd_read_acks(),
+        'seen'       => abd_read_seen(),
+        'seen_file'  => ABD_SEEN,   // rebuilds persist the first-seen record
     ];
 }
 
@@ -1219,9 +1316,15 @@ function abd_build_model(array $env): array
             if ($live && $live['target'] && rtrim($live['target'], '/') === $s['path']) $log = $live;
         }
         $st = $statusSets[$s['date']] ?? null;
+        // Run outcome mirrors Appdata Backup's own verdict, not every red line:
+        // AB itself calls a run failed (renamed -failed dir, status.json, or its
+        // "RETENTION WILL NOT BE CHECKED" marker), or errors something outside the
+        // image update. An update-phase ❌ after all archives were written is a
+        // warning about a best-effort convenience, not a failed backup.
+        $hard = $log ? array_values(array_filter($log['errors'], fn($e) => ($e['kind'] ?? 'run') !== 'update')) : [];
         $state = 'ok';
         if ($s['failed_dir'] || ($st && ($st['state'] ?? '') !== 'ok' && ($st['state'] ?? '') !== '')) $state = 'failed';
-        elseif ($log && $log['errors']) $state = 'failed';
+        elseif ($log && ($log['ab_failed'] || $hard)) $state = 'failed';
         elseif ($log && !$log['done']) $state = ($i === 0 && $m['running']) ? 'running' : 'incomplete';
         elseif (!$log && !$files['has_log']) $state = ($i === 0 && $m['running']) ? 'running' : 'unknown';
 
@@ -1240,6 +1343,7 @@ function abd_build_model(array $env): array
             'xml' => $files['xml'], 'checksum_lines' => $files['checksum_lines'],
             'type' => $scheduled ? 'Scheduled' : 'Manual',
             'log' => $log,
+            'soft_errors' => ($state === 'ok' && $log && $log['errors']) ? $log['errors'] : [],
             'selected' => count($files['archives']),
             'warnings' => $log ? count($log['warnings']) : null,
             'errors' => $log ? count($log['errors']) : null,
@@ -1298,6 +1402,7 @@ function abd_build_model(array $env): array
     // ------------------------------------------------------------- issues
     // Acknowledged issues are listed apart and don't count towards the status.
     [$m['issues'], $m['issues_acked']] = abd_apply_acks(abd_issues($m, $sets, $now), $env['acks'] ?? []);
+    [$m['issues'], $m['issues_acked']] = abd_track_seen($m['issues'], $m['issues_acked'], $env['seen'] ?? [], $now, $env['seen_file'] ?? null);
     $m['status'] = abd_overall_status($m, $now);
     return $m;
 }
@@ -1450,6 +1555,7 @@ function abd_latest_summary(array $s, array $cfg, ?array $sizes): array
         'flash' => $s['flash'], 'flash_size' => $s['flash_size'], 'xml' => $s['xml'],
         'rows' => array_values($rows), 'downtime_total' => $downtime,
         'warnings' => $log['warnings'] ?? [], 'errors' => $log['errors'] ?? [], 'benign' => $log['benign'] ?? 0,
+        'soft_errors' => $s['soft_errors'] ?? [], 'ab_failed' => $log['ab_failed'] ?? false,
         'updated' => $log['updated'] ?? [], 'updates_planned' => $log['updates_planned'] ?? [],
         'checksums_logged' => $log['checksums'] ?? null, 'checksum_lines' => $s['checksum_lines'],
         'retention' => $log['retention'] ?? null, 'vm_meta_warning' => $log['vm_meta_warning'] ?? false,
@@ -1809,13 +1915,17 @@ function abd_kpis(array $m): string
 function abd_issues_panel(array $m): string
 {
     $rows = '';
-    $row = function (array $i, bool $acked): string {
+    $row = function (array $i, bool $acked) use ($m): string {
         $btn = isset($i['fp']) && ($i['key'] ?? '') !== 'running'
             ? '<button type="button" class="abd-ack" data-abd-ack="' . abd_h($i['fp']) . '" data-abd-ack-do="' . ($acked ? 'unack' : 'ack') . '" data-title="' . abd_h($i['title']) . '"'
               . ' title="' . ($acked ? 'Move back to the active list' : 'Hide this until it changes or gets worse') . '">' . ($acked ? 'Show again' : 'Acknowledge') . '</button>'
             : '';
         if (($i['key'] ?? '') === 'ab-setup' && !$acked) $btn = abd_setup_button() . $btn;
         $when = $acked && !empty($i['acked_at']) ? '<div class="abd-issue-ack">Acknowledged ' . abd_h(date('j M', (int) $i['acked_at'])) . '</div>' : '';
+        // How long the warning has been showing. Issues are recomputed live, so
+        // "today" means it just appeared and says nothing; older ones are dated.
+        if (!$acked && !empty($i['seen_first']) && date('Y-m-d', (int) $i['seen_first']) !== date('Y-m-d', (int) $m['generated']))
+            $when .= '<div class="abd-issue-ack">Seen since ' . abd_h(date('j M', (int) $i['seen_first'])) . '</div>';
         return '<div class="abd-issue' . ($acked ? ' abd-issue-acked' : '') . '"><div class="abd-issue-sev"><span class="abd-sev abd-sev-' . $i['sev'] . '">' . ABD_SEV_LABEL[$i['sev']] . '</span></div>'
              . '<div class="abd-issue-txt"><div class="abd-issue-t">' . abd_h($i['title']) . '</div><div class="abd-issue-b">' . abd_h($i['body']) . '</div>' . $when . '</div>' . $btn . '</div>';
     };

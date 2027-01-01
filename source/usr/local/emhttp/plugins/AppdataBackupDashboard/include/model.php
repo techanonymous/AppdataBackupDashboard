@@ -32,6 +32,8 @@ function abd_live_env(): array
         'verify_dir' => ABD_CACHE,
         'versions'   => abd_read_versions(),
         'acks'       => abd_read_acks(),
+        'seen'       => abd_read_seen(),
+        'seen_file'  => ABD_SEEN,   // rebuilds persist the first-seen record
     ];
 }
 
@@ -170,6 +172,7 @@ function abd_build_model(array $env): array
     // ------------------------------------------------------------- issues
     // Acknowledged issues are listed apart and don't count towards the status.
     [$m['issues'], $m['issues_acked']] = abd_apply_acks(abd_issues($m, $sets, $now), $env['acks'] ?? []);
+    [$m['issues'], $m['issues_acked']] = abd_track_seen($m['issues'], $m['issues_acked'], $env['seen'] ?? [], $now, $env['seen_file'] ?? null);
     $m['status'] = abd_overall_status($m, $now);
     return $m;
 }
